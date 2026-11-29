@@ -9,6 +9,7 @@
 - Generating
 - Translations
 - Checking takes
+- Review site
 - Traps
 
 Tested on one voiced mod quest (about 270 approved lines, five speakers, Ukrainian and English): Higgs Audio v3 on an
@@ -89,6 +90,19 @@ Tags seen working: `<|prosody:expressive_low|>`, `<|prosody:expressive_high|>`, 
 - Wrong voice: a speaker-embedding model (for example WavLM x-vectors) flags takes that sit closer to another
   speaker's reference. Reliable for distinct voices, noisy for similar ones; the user approved many flagged takes.
 - If the user changes a line's words while approving it, the subtitle must change to match.
+
+## Review site
+With hundreds of takes, the user needs a page to listen and give notes; build a small local one (not shipped here).
+- Lists every line of every script in dialog order: speaker, language, subtitle, tagged text, the current take and
+  any alternatives, each with a player. Approved lines are hidden by default.
+- Per take: **Pick** (copies it to the approved folder), **Unpick**, and a free-text **note** ("too angry", "stress
+  on the first syllable", "sounds like a question").
+- Notes go to a file or small database the agent reads. The agent answers each one with exactly the asked change,
+  one new take, never questions; when the note is unclear it makes several alternatives to pick from. It reports
+  status (seen, working, regenerated) back to the page.
+- A new note on a line cancels that line's running job. Jobs queue on one GPU lock.
+- Superseded takes move to an archive folder; nothing is deleted.
+- Local only (127.0.0.1), no accounts.
 
 ## Traps
 - Keep the game's voice files and the generated takes out of a public repo: they are derived from GSC audio.
