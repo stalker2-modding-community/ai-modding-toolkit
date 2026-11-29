@@ -61,6 +61,9 @@ leaving assets out of a Zone Kit pak, or reading the game's own cfg and edition 
 ## ~mods: what is really deployed
 - The game mounts paks anywhere under `<mods>`, subfolders included. Mod managers deploy one folder per mod;
   manual and FOMOD installs may land flat. Vortex specifics: stalker2-vortex.
+- A Zone Kit mod's paks outside `~mods` (`Paks/<Folder>/`) still mount and its `GameData` patches apply, but its
+  config path stays off: its `ModGameData` content is missing, and spawning from it can crash (field report, not
+  tested by this pack). Install Zone Kit mods under `~mods`.
 - **Never judge an installed version by its folder name.** A mod manager keeps the folder name of the first install
   when it updates a mod. Hash the files against your release builds with `mods_identify.py`; the `.utoc` decides,
   IoStore `.pak` stubs are near-identical across builds and are ignored.

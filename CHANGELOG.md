@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- stalker2-cfg, stalker2-crashes, stalker2-paks: field reports from modders, each marked "not tested by this pack":
+  relative refurls failing in the Zone Kit's play-in-editor while the packaged mod works, many "missing child" errors
+  from one unresolved reference (and the empty-SID case), another mod's ModGameData not patchable, named list entries,
+  file naming for patch order, a false ValueMin / ValueMax error with negative values, the address of the missing-SID
+  spawn crash, and Zone Kit mods installed outside `~mods` losing their ModGameData. The "Failed to append ParserNode"
+  log warnings are noted as harmless (seen in this pack's logs).
 - installer: added `--exclude <names or numbers>` for `--install`, added the `zonekit` preset, and kept groups, presets and
   token estimates working when `install.py` runs directly from a source checkout without a prebuilt `catalog.json`.
 - stalker2-zonekit: `scripts/niagara_constants.py` reads a Niagara system's module constants straight from the uncooked

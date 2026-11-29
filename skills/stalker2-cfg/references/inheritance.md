@@ -64,6 +64,17 @@ no special treatment. Only Zone Kit (Game Feature) mods turn config paths on (al
   `BaseGame`, so relative paths work there (observed in the cook, on PC). The field report says relative refurls in a
   Zone Kit mod break on console even when PC works, and does not separate the two folders. In a Zone Kit mod write
   `@BaseGame/` in every file.
+- The Zone Kit's play-in-editor (PIE) is stricter than the game (field report, not tested by this pack). New SIDs
+  in a mod's `GameData/` with a relative refurl (`ConsumablePrototypes.cfg`, `../ConsumablePrototypes.cfg`,
+  `Flesh.cfg`) gave "missing child" errors in PIE, then `EXCEPTION_STACK_OVERFLOW` when the item was created and an
+  access violation when the mutant was spawned. The same mod, packaged, worked in game; `@BaseGame/...` worked in
+  both. One more reason for `@BaseGame/` everywhere.
+- One unresolved reference gives one "missing child" error per key it should have filled (one mod logged 253 for a
+  single relative refurl): look for the reference, not the keys. The same error with an empty SID came from an item
+  generator with `ItemGeneratorPrototypeSID` under a category other than SubItemGenerator (field report).
+- Another mod's `ModGameData` can be inherited from (`refurl=@<OtherMod>/...`) but not patched: no folder in a mod
+  targets another mod's config path (field report, not tested by this pack). To change it, ask its author or ship a
+  replacement build of that mod.
 
 ## 3. Shapes that overflow the stack
 Sign: `EXCEPTION_STACK_OVERFLOW` while cfg loads. Both shapes come from the field report.
@@ -84,6 +95,8 @@ Sign: `EXCEPTION_STACK_OVERFLOW` while cfg loads. Both shapes come from the fiel
 - Add to a vanilla `[*]` list: bpatch the list with the NEXT FREE INDEX. A `[*]` inside a bpatch appends again on
   every apply.
 - Change one entry of an inherited list: restate only that index.
+- A list entry can also have a NAME instead of an index (`MyMod = Value`); modders use named entries to append
+  without clashing with other mods' indices (field report, not tested by this pack).
 - **`PreinstalledAttachmentsItemPrototypeSIDs`: never bpatch a single entry.** A partial bpatch replaced the whole
   list in game and stripped weapons' hidden built-in magazines and silencers (verified in game). Re-emit the full
   list without bpatch, keeping vanilla's `bskipref` entry.
