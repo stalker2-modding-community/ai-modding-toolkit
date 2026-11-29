@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- stalker2-voiceover: references/generation.md covers generating voice takes on a local GPU with Higgs Audio v3 (setup,
+  reference clips, tagging rules, translations); added `scripts/higgs_lines.py`, `carry_tags.py`, `analyze_take.py` and
+  `pick_closest.py`.
 - installer: added `--exclude <names or numbers>` for `--install`, added the `zonekit` preset, and kept groups, presets and
   token estimates working when `install.py` runs directly from a source checkout without a prebuilt `catalog.json`.
 - stalker2-zonekit: `scripts/niagara_constants.py` reads a Niagara system's module constants straight from the uncooked
