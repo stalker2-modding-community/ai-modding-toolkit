@@ -84,9 +84,7 @@ Walk the stages in order; the first one missing the key is the culprit.
 | `scripts/fit_lipsync.py` | Python 3.11+ with numpy | fits audio to face channels, predicts tracks for new lines |
 | `scripts/create_face_anims.py` | pasted into the OPEN kit editor, saves assets | bakes the predicted `AS_FAC_*` anims |
 | `scripts/higgs_lines.py` | Higgs venv, GPU | voices a script of lines |
-| `scripts/carry_tags.py` | Python 3 | copies tags onto translations |
 | `scripts/analyze_take.py` | parselmouth venv | pitch, pauses, phrase endings |
-| `scripts/pick_closest.py` | parselmouth venv | ranks translated takes |
 
 ## Traps
 - The speaker name in `VO_<speaker>_<PhraseSID>` and `AS_FAC_<L>_<speaker>_<SID>` must have no `_`: the tools

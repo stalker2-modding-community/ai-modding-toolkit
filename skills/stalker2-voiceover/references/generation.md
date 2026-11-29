@@ -18,7 +18,7 @@ The user listens to every take and approves it; nothing here judges quality on i
 
 ## What was used, and what lost
 - **Higgs Audio v3** (`bosonai/higgs-tts-3-4b`): text to speech that clones a voice from a short reference clip and
-  reads inline emotion and prosody tags. Chosen in a blind A/B on the same lines.
+  reads inline emotion and prosody tags. Chosen in an A/B listening test on the same lines.
 - Lost the A/B: OmniVoice (flat intonation, the clone drifted toward another vanilla voice), the modder performing the
   lines and Seed-VC (v1 and v2) converting them to the game voice, and StyleTTS2 followed by Seed-VC.
 - Higgs has no accent or instruction input: accent and timbre come from the reference clip, tone from the tags.
@@ -31,7 +31,7 @@ The user installs these; the scripts download nothing.
    `native.py`, the plain PyTorch path; ComfyUI itself is not needed. Read that file before running it: it is
    third-party code.
 3. The model weights `bosonai/higgs-tts-3-4b` from Hugging Face (4B parameters, run in bf16 on a 24 GB card).
-4. For checks: a second venv with `praat-parselmouth`, numpy and soundfile (`analyze_take.py`, `pick_closest.py`).
+4. For checks: a second venv with `praat-parselmouth`, numpy and soundfile (`analyze_take.py`).
 
 Only one generation ran on the GPU at a time: jobs were queued on a lock file
 (for example `flock <lockfile> python -I higgs_lines.py ...`).
@@ -76,12 +76,12 @@ Tags seen working: `<|prosody:expressive_low|>`, `<|prosody:expressive_high|>`, 
 - Output is 24 kHz mono. Pad about 0.1 s of trailing silence before Wwise import (SKILL.md, step 1).
 
 ## Translations
-1. For each approved source line, pair its tagged text with the translated subtitle and run
-   `scripts/carry_tags.py`: tags land in the same sentence at the same relative position.
-2. Read the result, move any tag that sits right before a stressed word, then generate three seeds per line
-   (`--takes 3`).
-3. `scripts/pick_closest.py` ranks the three against the approved source take (pitch level and range, pauses,
-   statement or question ending). The user still listens to the pick.
+Generate translations only after the source line is approved, and copy its delivery:
+- Put each of its tags in the same sentence of the translation, at the same point of the thought; the tagging rules
+  above still apply (never right before a stressed word).
+- Drop stage directions in brackets from the subtitle text.
+- When the take misses the source's delivery, `scripts/analyze_take.py` on both shows where (pitch level, pauses,
+  statement or question ending); measure each against its own language's reference.
 
 ## Checking takes
 - `scripts/analyze_take.py --ref <reference.wav> <take>...` prints length, pauses, syllable rate, pitch against the
