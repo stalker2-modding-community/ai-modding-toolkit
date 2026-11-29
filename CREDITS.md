@@ -41,7 +41,7 @@ Every file adapted or copied from the harness says so. This notice applies to al
 |---|---|---|
 | sdwvit | [s2cfgtojson](https://github.com/sdwvit/S2CfgToJSON) | stalker2-cfg's tools need it; `npm install` fetches it. Its terms are his: its readme says non-commercial use. |
 | KynesPeace / ZunaSW | Kynes Commands Console (Nexus Mods, STALKER 2) | One console mod that works for stalker2-testing. |
-| KynesPeace | Mod Configuration Menu (Nexus Mods, STALKER 2) | stalker2-blueprints describes how a mod registers its settings with it; stalker2-mod-menus describes how S2MM answers the same public interface, and its converter reads a mod's calls to those public functions. No code included. |
+| KynesPeace | Mod Configuration Menu (Nexus Mods, STALKER 2) | stalker2-blueprints describes how a mod registers its settings with it; stalker2-mod-menus describes how S2MM 1.3.0's optional bridge shows MCM mods in S2MM's menu through that same public interface, and its converter reads a mod's calls to those public functions. No code included. |
 | ChemBoy1 | [STALKER 2 Vortex extension](https://github.com/ChemGuy1611/ChemBoy1-Vortex-Games) (GPL-3.0) | stalker2-vortex describes how it behaves. No code included. |
 | trumank, Archengius | [retoc](https://github.com/trumank/retoc) (MIT) | IoStore containers. |
 | trumank | [repak](https://github.com/trumank/repak) (MIT or Apache-2.0) | Plain paks. |

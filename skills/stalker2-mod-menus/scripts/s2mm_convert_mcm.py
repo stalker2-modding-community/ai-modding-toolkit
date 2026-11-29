@@ -1,4 +1,9 @@
-"""S2MM toolkit: convert a mod made for MCM (Mod Configuration Menu) to S2MM.
+"""S2MM toolkit: convert a mod made for MCM (Mod Configuration Menu) to S2MM.  EXPERIMENTAL.
+
+EXPERIMENTAL: not yet run on a published MCM mod. Known limits: settings can come out in another order or under the wrong
+heading when a mod has several graphs or categories; values wired in from variables (MCM passes the CURRENT value) and
+texts worked out at run time are not read. Read the report line by line and check every setting in game. You do not have
+to convert: since S2MM 1.3.0 a mod made for MCM shows in S2MM's MCM tab when MCM is installed too.
 
 Run it INSIDE the Zone Kit with your mod open: File > Execute Python Script > pick this file.
 (It also runs headless. Set the mod with the S2MM_CONVERT_MOD environment variable, or write the mod name in
@@ -7,11 +12,12 @@ s2mm_convert.txt next to this script.)
 What it does (it only READS your mod; nothing is changed):
   1. reads every Blueprint of your mod and finds each MCM "RegisterModSetting" call: mod id, setting id, type, default, hover text,
      category, dropdown options
-  2. writes out/<YourMod>/s2mm_settings.json in the S2MM settings format (one header per MCM category)
-  3. writes out/<YourMod>/conversion_report.md: what was converted, what could not be (and why), and every "GetModSetting" read
+  2. writes <Zone Kit>/Stalker2/Mods/<YourMod>/S2MM/out/s2mm_settings.json in the S2MM settings format (one header per MCM category)
+  3. writes conversion_report.md next to it: what was converted, what could not be (and why), and every "GetModSetting" read
      to swap for the S2MM variable of the same name
-Then: check the settings file, copy it next to s2mm_make.py as s2mm_settings.json, and run s2mm_make.py.
-MCM is not needed by your mod afterwards. Values players set in MCM live in their game saves and do not carry over.
+Then: check the settings file, copy it to <YourMod>/S2MM/s2mm_settings.json, and run s2mm_make.py.
+MCM is not needed by your mod afterwards. Its players start from your defaults: the converted mod is an S2MM mod with its
+own ids (values set before, in MCM or in S2MM 1.2.0 through the MCM API, stay with the old ids).
 MIT licence, part of S2MM (Stalker 2 Mod Menu). It reads only YOUR mod's files and uses MCM's public function names."""
 import os, re, sys, json, traceback
 import unreal
@@ -48,7 +54,9 @@ def export_t3d(asset, tmp):
     t = unreal.AssetExportTask()
     t.object, t.filename, t.automated, t.prompt, t.replace_identical, t.exporter = asset, tmp, True, False, True, None
     unreal.Exporter.run_asset_export_task(t)
-    txt = open(tmp, encoding='utf-8', errors='replace').read() if os.path.isfile(tmp) else ''
+    raw = open(tmp, 'rb').read() if os.path.isfile(tmp) else b''
+    # the kit writes UTF-16 (with a byte-order mark) as soon as a graph holds a non-ASCII character
+    txt = raw.decode('utf-16' if raw[:2] in (bytes([255, 254]), bytes([254, 255])) else 'utf-8', errors='replace')
     if os.path.isfile(tmp):
         os.remove(tmp)
     return txt
@@ -68,10 +76,13 @@ def nodes_of(txt):
         while j < len(lines_) and not (lines_[j].strip() == 'End Object' and len(lines_[j]) - len(lines_[j].lstrip()) == len(ind)):
             j += 1
         blk = '\n'.join(lines_[i:j])
-        if name in out:
-            continue
         cls = re.search(r"/Script/BlueprintGraph\.(K2Node_\w+)'", path)
         graph = re.search(r":([^.:]+)\.%s'" % re.escape(name), path)
+        # keyed by graph AND name: the kit reuses node names such as K2Node_CallFunction_0 in every graph, and a pin's links
+        # name nodes of its own graph
+        key = '%s|%s' % (graph.group(1) if graph else '?', name)
+        if key in out:
+            continue
         fn = re.search(r'MemberName="([^"]+)"', blk)
         pins = {}
         for p in re.findall(r'CustomProperties Pin \(([^\n]*)\)', blk):
@@ -83,7 +94,7 @@ def nodes_of(txt):
             pins[pn.group(1)] = {'default': d.group(1) if d else None,
                                  'links': [x.split()[0] for x in lk.group(1).split(',') if x.strip()] if lk else [],
                                  'out': 'EGPD_Output' in p}
-        out[name] = {'class': cls.group(1) if cls else name.rsplit('_', 1)[0], 'graph': graph.group(1) if graph else '?',
+        out[key] = {'name': name, 'class': cls.group(1) if cls else name.rsplit('_', 1)[0], 'graph': graph.group(1) if graph else '?',
                      'pins': pins, 'fn': fn.group(1) if fn else ''}
     return out
 
@@ -95,7 +106,7 @@ def pin_value(nodes, node, pin):
         return None, 'missing'
     if not p['links']:
         return p['default'], 'literal'
-    src = nodes.get(p['links'][0])
+    src = nodes.get('%s|%s' % (nodes[node]['graph'], p['links'][0]))      # links name a node of the same graph
     if src and src['class'] == 'K2Node_MakeArray':
         el = sorted(((int(re.sub(r'\D', '', k) or 0), v['default']) for k, v in src['pins'].items() if re.match(r'^\[\d+\]$', k)))
         if all(v is not None and not src['pins']['[%d]' % i]['links'] for i, v in el):
@@ -112,7 +123,7 @@ def num(v, d=0.0):
 
 def main():
     mod = which_mod()
-    out = os.path.join(ROOT, 'out', mod)
+    out = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), 'Mods', mod, 'S2MM', 'out')
     os.makedirs(out, exist_ok=True)
     OUT[0] = out
     tmp = os.path.join(out, '_bp.t3d')
@@ -130,7 +141,7 @@ def main():
             if n['class'] not in ('K2Node_Message', 'K2Node_CallFunction'):
                 continue
             if n['fn'] == 'RegisterModSetting':
-                r = {'bp': bp.get_name(), 'graph': n['graph'], 'node': nn}
+                r = {'bp': bp.get_name(), 'graph': n['graph'], 'node': n['name']}
                 for pin in ('ModID', 'SettingID', 'SettingHoverText', 'AuthorName', 'Category', 'Type', 'BoolValue', 'IntValue', 'FloatValue',
                             'FloatControllerStepValue', 'StringValue', 'VectorValue', 'RotatorValue', 'ComboBoxOptions', 'ComboBoxSelectedOption'):
                     r[pin], r[pin + '_how'] = pin_value(nodes, nn, pin)
@@ -138,7 +149,7 @@ def main():
             elif n['fn'] == 'GetModSetting':
                 sid, how = pin_value(nodes, nn, 'SettingID')
                 used = [p for p, v in n['pins'].items() if v['out'] and v['links'] and p not in ('then',)]
-                reads.append({'bp': bp.get_name(), 'graph': n['graph'], 'node': nn, 'setting': sid if how == 'literal' else '(%s)' % how, 'outputs': used})
+                reads.append({'bp': bp.get_name(), 'graph': n['graph'], 'node': n['name'], 'setting': sid if how == 'literal' else '(%s)' % how, 'outputs': used})
     say('RegisterModSetting calls:', len(regs), '| GetModSetting reads:', len(reads))
     if not regs:
         raise RuntimeError('no MCM RegisterModSetting call found in /%s/ (is this the right mod?)' % mod)
@@ -219,7 +230,7 @@ def main():
     say('wrote', p, '|', len(conv), 'settings converted,', len(skipped), 'not converted')
     # ---- report
     rep = ['# MCM -> S2MM conversion report: %s' % mod, '',
-           'Settings file: `s2mm_settings.json` (this folder). Check it, copy it next to `s2mm_make.py` as `s2mm_settings.json`, run `s2mm_make.py`.', '',
+           'Settings file: `s2mm_settings.json` (this folder). Check it, copy it one folder up (`<YourMod>/S2MM/s2mm_settings.json`), run `s2mm_make.py`.', '',
            '## Converted (%d)' % len(conv), '', '| MCM setting | MCM type | S2MM type | variable on BP_%s_S2MM |' % mod, '|---|---|---|---|']
     rep += ['| %s | %s | %s | `%s` |' % c for c in conv]
     rep += ['', '## Not converted (%d)' % len(skipped), '']
@@ -230,7 +241,7 @@ def main():
             'S2MM_Get on the S2MM manager and read ResultBool / ResultInt / ResultFloat.' % mod, '']
     rep += ['- %s > %s: `%s` (outputs used: %s)' % (r['bp'], r['graph'], r['setting'], ', '.join(r['outputs']) or 'none') for r in reads] or ['- none']
     rep += ['', '## Then', '', '- Remove the MCM interface (BPI_MCM_SettingsProvider) and the MCM calls from your Blueprints, and MCM from your .uplugin dependencies.',
-            '- Values players set in MCM live in their game saves and do not carry over: S2MM starts from your defaults.']
+            '- Players start from your defaults: values they set before (in MCM, or in S2MM through the MCM API) stay with the old ids.']
     open(os.path.join(out, 'conversion_report.md'), 'w', encoding='utf-8').write('\n'.join(rep) + '\n')
     say('wrote', os.path.join(out, 'conversion_report.md'))
     say('ALL DONE')

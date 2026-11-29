@@ -4,14 +4,16 @@ Run it INSIDE the Zone Kit with your mod open: File > Execute Python Script > pi
 (It also runs headless: Stalker2ModEditor.exe <uproject> -run=pythonscript -script=<this file>.)
 
 What it does, in your mod (it never touches S2MM or any game file):
-  1. checks s2mm_settings.json (next to this script, or the file named in the S2MM_SETTINGS environment variable)
+  1. checks your settings file: <Zone Kit>/Stalker2/Mods/<YourMod>/S2MM/s2mm_settings.json (or the file named in the
+     S2MM_SETTINGS environment variable). Keep it there, in your mod's folder: an update of an installed skill or toolkit
+     replaces this script's folder, so a file kept next to the script would be lost.
   2. /<YourMod>/S2MM/BP_<YourMod>_S2MM: your settings actor (a copy of S2MM's own, so it already implements BPI_S2MM_Provider),
      with one variable per setting, named like the setting id, holding its default
   3. /<YourMod>/S2MM/BP_<YourMod>_S2MMSubsystem: the starter that keeps that actor alive
   4. adds S2MM as a dependency in your mod's .uplugin (S2MM is never packed into your mod)
-  5. writes out/<YourMod>/: two pastes, a copy window (copy_window.ps1) and SESSION_GUIDE.md with the few clicks left
+  5. writes <YourMod>/S2MM/out/: two pastes, a copy window (copy_window.ps1) and SESSION_GUIDE.md with the few clicks left
 Run it again after you change the settings file: new variables are added, the pastes are rewritten.
-Report: out/<YourMod>/s2mm_make_report.txt (last line ALL DONE or FAILED).
+Report: <YourMod>/S2MM/out/s2mm_make_report.txt (last line ALL DONE or FAILED).
 MIT licence, part of S2MM (Stalker 2 Mod Menu)."""
 import os, re, sys, json, traceback
 import unreal
@@ -39,24 +41,42 @@ def say(*a):
     unreal.log('[S2MM make] ' + s)
 
 
+def read_export(path):
+    """the kit writes a T3D export as UTF-16 (with a byte-order mark) as soon as a graph holds a non-ASCII character"""
+    raw = open(path, 'rb').read()
+    return raw.decode('utf-16' if raw[:2] in (bytes([255, 254]), bytes([254, 255])) else 'utf-8', errors='replace')
+
+
 def existing_vars(bp, tmp):
+    """{variable name: its pin category} of a Blueprint, read from a fresh export"""
     t = unreal.AssetExportTask()
     t.object, t.filename, t.automated, t.prompt, t.replace_identical, t.exporter = bp, tmp, True, False, True, None
     unreal.Exporter.run_asset_export_task(t)
-    txt = open(tmp, encoding='utf-8', errors='replace').read() if os.path.isfile(tmp) else ''
+    txt = read_export(tmp) if os.path.isfile(tmp) else ''
     if os.path.isfile(tmp):
         os.remove(tmp)
-    return set(re.findall(r'VarName="([^"]+)"', txt)), bool(txt)
+    if 'Begin Object' not in txt:
+        raise RuntimeError('cannot read the export of %s (nothing written or not readable)' % bp.get_name())
+    return dict(re.findall(r'VarName="([^"]+)"[^\n]*?VarType=\(PinCategory="([^"]*)"', txt))
 
 
-def add_var(bp, name, ty, tmp):
-    """add_member_variable does not refuse an existing name (it makes Name_0): check the real list first"""
-    have, ok = existing_vars(bp, tmp)
-    if not ok:
-        raise RuntimeError('cannot read the variables of ' + bp.get_name())
-    if name in have:
+CATEGORY = {'bool': 'bool', 'int': 'int', 'real': 'real', 'string': 'string', 'vector': 'struct'}
+
+
+def add_var(bp, name, kind, ty, tmp, have=None):
+    """add_member_variable does not refuse an existing name (it makes Name_0): check the real list first, without case"""
+    have = existing_vars(bp, tmp) if have is None else have
+    same = [h for h in have if h.lower() == name.lower()]
+    if same:
+        if same[0] != name:
+            raise RuntimeError('%s already has a variable "%s": the setting id "%s" differs only in case. Use the same spelling '
+                               'or another id' % (bp.get_name(), same[0], name))
+        if kind and have[same[0]] != CATEGORY[kind]:
+            raise RuntimeError('%s already has "%s" as %s, the settings file now makes it %s. Give the setting a new id, or '
+                               'delete that variable in the kit first' % (bp.get_name(), name, have[same[0]], CATEGORY[kind]))
         return 'exists'
     L.add_member_variable(bp, name, ty)
+    have[name] = CATEGORY.get(kind, '?')
     return 'added'
 
 
@@ -136,8 +156,8 @@ foreach ($it in $items) {
 GUIDE = '''# S2MM settings for __MOD__: the clicks left (made by s2mm_make.py)
 
 s2mm_make.py already made your settings actor (__PROV_NAME__), its starter (__SUB_NAME__), one variable per setting, and added
-S2MM as a dependency of your mod. Two pastes are left. Open the copy window first: right-click `copy_window.ps1` in this folder >
-**Run with PowerShell**. It stays on top of the kit.
+S2MM as a dependency of your mod. Two pastes are left. Open the copy window first: double-click `copy_window.cmd` in this folder
+(it starts `copy_window.ps1`; "Run with PowerShell" on the .ps1 does not work where scripts are blocked). It stays on top of the kit.
 
 Every paste: wait for green **"Copied - checked"** before Ctrl+V, and check the "look for" comment after it.
 
@@ -173,13 +193,40 @@ __VARS__
 '''
 
 
+def find_settings(proj):
+    """S2MM_SETTINGS, else <kit>/Stalker2/Mods/<Mod>/S2MM/s2mm_settings.json (the mod named in s2mm_mod.txt next to this
+    script when several mods have one), else the old place next to this script (read once, with a message to move it)"""
+    env = os.environ.get('S2MM_SETTINGS')
+    if env:
+        return env
+    mods = os.path.join(proj, 'Mods')
+    found = sorted(os.path.join(mods, d, 'S2MM', 's2mm_settings.json') for d in os.listdir(mods)
+                   if os.path.isfile(os.path.join(mods, d, 'S2MM', 's2mm_settings.json')))
+    pick = os.path.join(ROOT, 's2mm_mod.txt')
+    if len(found) > 1 and os.path.isfile(pick):
+        want = open(pick, encoding='utf-8').read().strip()
+        found = [f for f in found if os.path.basename(os.path.dirname(os.path.dirname(f))) == want]
+    if len(found) == 1:
+        return found[0]
+    if len(found) > 1:
+        raise RuntimeError('several mods have a settings file: %s. Write the one to use (the mod folder name) in %s'
+                           % (', '.join(found), pick))
+    old = os.path.join(ROOT, 's2mm_settings.json')
+    if os.path.isfile(old):
+        say('NOTE: the settings file is next to this script. Move it to <Zone Kit>/Stalker2/Mods/<YourMod>/S2MM/s2mm_settings.json:'
+            ' an update of the skill or toolkit replaces this folder')
+        return old
+    raise RuntimeError('no settings file: put it at <Zone Kit>/Stalker2/Mods/<YourMod>/S2MM/s2mm_settings.json')
+
+
 def main():
-    sp = os.environ.get('S2MM_SETTINGS') or os.path.join(ROOT, 's2mm_settings.json')
+    proj = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+    sp = find_settings(proj)
     say('settings file:', sp)
     cfg = load(sp)
     nm = names(cfg)
     mod = cfg['mod']
-    out = os.path.join(ROOT, 'out', mod)
+    out = os.path.join(proj, 'Mods', mod, 'S2MM', 'out')
     os.makedirs(out, exist_ok=True)
     OUT[0] = out
     tmp = os.path.join(out, '_vars.t3d')
@@ -187,26 +234,32 @@ def main():
     reg.scan_paths_synchronous(['/S2MM/', '/%s/' % mod], True)
     if not EAL.does_asset_exist('/S2MM/Core/BP_S2MM_Manager') or not EAL.does_asset_exist('/S2MM/Core/BP_S2MM_Self'):
         raise RuntimeError('S2MM is not in this kit: copy the S2MM kit package into Stalker2/Mods/S2MM first (see README)')
-    proj = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
     upl = os.path.join(proj, 'Mods', mod, mod + '.uplugin')
     if not os.path.isfile(upl):
         raise RuntimeError('no kit mod named "%s" (looked for %s). "mod" must be your mod folder name.' % (mod, upl))
     # 1. the settings actor
     if not EAL.does_asset_exist(nm['provider']):
         ok = EAL.duplicate_asset('/S2MM/Core/BP_S2MM_Self', nm['provider'])
-        say('settings actor made:', nm['provider'], bool(ok))
+        if not ok:
+            raise RuntimeError('could not make %s from S2MM\'s own options actor (duplicate_asset failed)' % nm['provider'])
+        say('settings actor made:', nm['provider'])
     else:
         say('settings actor exists:', nm['provider'])
     pb = unreal.load_asset(nm['provider'])
+    have = existing_vars(pb, tmp)
     for s in value_settings(cfg):
-        say('  variable', s['id'], '(%s)' % TYPES[s['type']][0], add_var(pb, s['id'], var_type(TYPES[s['type']][0]), tmp))
+        kind = TYPES[s['type']][0]
+        say('  variable', s['id'], '(%s)' % kind, add_var(pb, s['id'], kind, var_type(kind), tmp, have))
     L.compile_blueprint(pb)
     cdo = unreal.get_default_object(pb.generated_class())
+    failed = []
     for s in value_settings(cfg):
         try:
             cdo.set_editor_property(s['id'], default_value(s))
         except Exception as e:
-            say('  default for', s['id'], 'not set:', str(e)[:120])
+            failed.append('%s: %s' % (s['id'], str(e)[:160]))
+    if failed:
+        raise RuntimeError('defaults not set (nothing else was written):\n  ' + '\n  '.join(failed))
     L.compile_blueprint(pb)
     EAL.save_loaded_asset(pb, False)
     # 2. the starter
@@ -216,16 +269,21 @@ def main():
         sb = unreal.AssetToolsHelpers.get_asset_tools().create_asset(nm['subsystem'].split('/')[-1], nm['folder'], unreal.Blueprint, fac)
         say('starter made:', nm['subsystem'], bool(sb))
     sb = unreal.load_asset(nm['subsystem'])
-    say('  variable Provider', add_var(sb, 'Provider', L.get_object_reference_type(pb.generated_class()), tmp))
+    say('  variable Provider', add_var(sb, 'Provider', None, L.get_object_reference_type(pb.generated_class()), tmp))
     L.compile_blueprint(sb)
     EAL.save_loaded_asset(sb, False)
     # 3. S2MM as a dependency of the mod
     d = json.load(open(upl, encoding='utf-8-sig'))
     deps = d.setdefault('Plugins', [])
-    if not any(p.get('Name') == 'S2MM' for p in deps):
+    have_dep = [p for p in deps if p.get('Name') == 'S2MM']
+    if not have_dep:
         deps.append({'Name': 'S2MM', 'Enabled': True})
         open(upl, 'w', encoding='utf-8', newline='\r\n').write(json.dumps(d, indent='\t') + '\n')
         say('S2MM added as a dependency in', upl)
+    elif not have_dep[0].get('Enabled', True):
+        have_dep[0]['Enabled'] = True
+        open(upl, 'w', encoding='utf-8', newline='\r\n').write(json.dumps(d, indent='\t') + '\n')
+        say('S2MM dependency switched on (it was "Enabled": false) in', upl)
     else:
         say('S2MM already a dependency')
     # 4. pastes, copy window, guide
@@ -236,6 +294,9 @@ def main():
     pn, sn = nm['provider'].split('/')[-1], nm['subsystem'].split('/')[-1]
     open(os.path.join(out, 'copy_window.ps1'), 'w', encoding='utf-8').write(
         COPY_WINDOW.replace('__PROV__', pn).replace('__SUB__', sn).replace('__MOD__', mod))
+    # a double-click starter: Bypass for this one window only (Run with PowerShell is refused where scripts are restricted)
+    open(os.path.join(out, 'copy_window.cmd'), 'w', encoding='utf-8', newline='\r\n').write(
+        '@echo off\nstart "" powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "%~dp0copy_window.ps1"\n')
     vars_txt = '\n'.join('- `%s` (%s): %s' % (s['id'], TYPES[s['type']][0], s['label']) for s in value_settings(cfg)) or '- (no value settings)'
     btns = [s for s in cfg['settings'] if s['type'] == 'button']
     if btns:

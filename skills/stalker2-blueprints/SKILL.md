@@ -48,7 +48,8 @@ Kit basics and cooking: stalker2-zonekit. Player animation: stalker2-animation.
 
 ## Where logic lives
 Prefer a `ModWorldSubsystem` Blueprint in NewContent that spawns your actor: it overrides nothing, so it cannot conflict.
-Keep settings as actor variables with defaults; an optional Mod Configuration Menu provider writes them.
+Keep settings as actor variables with defaults; an optional Mod Configuration Menu provider writes them. A settings page
+through S2MM's own API, or an MCM mod shown in S2MM: stalker2-mod-menus.
 
 ## Console from a Blueprint
 - `Execute Console Command` (KismetSystemLibrary) called from a Blueprint works in the shipping game (seen setting render
@@ -67,7 +68,7 @@ Keep settings as actor variables with defaults; an optional Mod Configuration Me
 - Read references/ui-looting-facts.md before work on the PDA, item pickup, the loot window or other game UI.
 - Read references/rendering-facts.md before promising a change to reflections, ray tracing or NPC hair.
 - Read references/mcm.md before overriding an asset other mods may share, and before adding Mod Configuration Menu
-  settings.
+  settings. For S2MM settings, read stalker2-mod-menus instead.
 
 ## Traps
 - `PC` is the player CHARACTER: `CreateWidget`, input modes and the cursor need `GetPlayerController(0)`.

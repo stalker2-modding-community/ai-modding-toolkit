@@ -18,6 +18,12 @@ def struct(path):
     return "\"/Script/CoreUObject.ScriptStruct'%s'\"" % path
 
 
+def esc(s):
+    """text inside a quoted paste value: backslash and double quote escaped the way the kit's own exporter writes them, a line
+    break as \n. Without it a " in a label, name or comment ends the value early and breaks the pin."""
+    return str(s).replace(chr(92), chr(92) * 2).replace(chr(34), chr(92) + chr(34)).replace(chr(13), '').replace(chr(10), chr(92) + 'n')
+
+
 def enum(path):
     return "\"/Script/CoreUObject.Enum'%s'\"" % path
 
@@ -39,11 +45,11 @@ class Pin:
               'PinType.bIsReference=%s' % ('True' if self.ref else 'False'), 'PinType.bIsConst=False',
               'PinType.bIsWeakPointer=False', 'PinType.bIsUObjectWrapper=False', 'PinType.bSerializeAsSinglePrecisionFloat=False']
         if self.default is not None:
-            f.append('DefaultValue="%s"' % self.default)
+            f.append('DefaultValue="%s"' % esc(self.default))
         if self.defobj is not None:
             f.append('DefaultObject="%s"' % self.defobj)
         if self.deftext is not None:
-            f.append('DefaultTextValue=INVTEXT("%s")' % self.deftext)
+            f.append('DefaultTextValue=INVTEXT("%s")' % esc(self.deftext))
         if self.links:
             f.append('LinkedTo=(%s)' % ''.join('%s %s,' % (p.node.name, p.id) for p in self.links))
         f += ['PersistentGuid=00000000000000000000000000000000', 'bHidden=%s' % ('True' if self.hidden else 'False'),
@@ -72,7 +78,7 @@ class Graph:
             out += ['Begin Object Class=/Script/UnrealEd.EdGraphNode_Comment Name="%sBox_%d"' % (self.prefix, i),
                     '   NodePosX=%d' % x, '   NodePosY=%d' % y, '   NodeWidth=%d' % w, '   NodeHeight=%d' % h,
                     '   CommentColor=(R=0.250000,G=0.220000,B=0.150000,A=1.000000)',
-                    '   NodeComment="%s"' % t, '   NodeGuid=%s' % gid(), 'End Object']
+                    '   NodeComment="%s"' % esc(t), '   NodeGuid=%s' % gid(), 'End Object']
         for n in self.nodes:
             out.append(n.text())
         return NL.join(out) + NL
@@ -109,7 +115,7 @@ class Node:
         out += ['   %s' % p for p in self.props]
         out += ['   NodePosX=%d' % self.x, '   NodePosY=%d' % self.y]
         if self.comment:
-            out += ['   bCommentBubbleVisible=True', '   NodeComment="%s"' % self.comment]
+            out += ['   bCommentBubbleVisible=True', '   NodeComment="%s"' % esc(self.comment)]
         out += ['   NodeGuid=%s' % gid()]
         out += [p.text() for p in self.pins]
         out += ['   %s' % t for t in self.tail]

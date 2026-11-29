@@ -11,20 +11,23 @@ function names and reads only the user's own mod. Converting is optional: see "C
 - After the conversion
 
 ## Convert or not
-- **Keep the MCM API:** since S2MM 1.2.0 the mod works in S2MM as it is, with no MCM installed. It lists in the S2MM tab
-  with S2MM's controls, the values players set in MCM before are taken over on the first load, and the mod keeps working
-  for players who use MCM. Nothing to change. Not covered: a mod that hooks into MCM's memory instead of using its
-  interface.
-- **Move to S2MM's API:** ranges and sliders for numbers, info lines, no MCM dependency. The mod then needs S2MM, and
-  players start from the mod's defaults (the converted mod has new ids): say so in the changelog.
+- **Keep the MCM API:** since S2MM 1.3.0, players who have both S2MM and MCM installed (with S2MM's MCM bridge) see the
+  mod's settings in S2MM's MCM tab, with S2MM's controls; the values stay in MCM. Nothing to change, and the
+  mod keeps working for players who use only MCM. Details and limits: SKILL.md, Route C.
+- **Move to S2MM's API:** ranges and sliders for numbers, info lines, a mod that needs only S2MM. The mod's settings page
+  then needs S2MM, and players start from the mod's defaults (the converted mod has new ids, so values set before in MCM,
+  or in S2MM 1.2.0 through the MCM API, do not carry over): say so in the changelog.
 
 ## Running the converter
+EXPERIMENTAL. Known limits: with several graphs or categories, settings can come out in another order or under the wrong
+heading; values wired in from variables (MCM passes the CURRENT value there) and texts worked out at run time are not read.
+Read the report line by line and check every setting in game.
 1. Back up the mod folder. S2MM's kit package must be in the kit (SKILL.md, "You need"); MCM's kit files too, as the mod
    already needs them to compile.
 2. Write the mod folder name in `scripts/s2mm_convert.txt` (one line), or set `S2MM_CONVERT_MOD`.
 3. Kit open with the mod: File > Execute Python Script > `s2mm_convert_mcm.py`. Last line of
-   `out/<Mod>/s2mm_convert_report.txt`: `ALL DONE` or `FAILED` with the reason.
-4. Read `out/<Mod>/conversion_report.md`: Converted, Not converted, Notes, Reads to swap.
+   `<kit>/Stalker2/Mods/<Mod>/S2MM/out/s2mm_convert_report.txt`: `ALL DONE` or `FAILED` with the reason.
+4. Read `conversion_report.md` in the same folder: Converted, Not converted, Notes, Reads to swap.
 
 How it works: exports each Blueprint of the mod as T3D, finds `RegisterModSetting` calls (K2Node_Message or CallFunction),
 reads each pin's typed value (option lists also from a Make Array of typed values; anything else wired in is reported as
@@ -50,13 +53,14 @@ One header per MCM category. Several MCM mod ids in one mod: all go under one S2
 - Settings registered from C++ or from another plugin.
 
 ## After the conversion
-1. Check `s2mm_settings.json` (labels, defaults, options), copy it next to `s2mm_make.py`, run it (SKILL.md, Route A).
+1. Check `<Mod>/S2MM/out/s2mm_settings.json` (labels, defaults, options), copy it one folder up to
+   `<Mod>/S2MM/s2mm_settings.json`, run `s2mm_make.py` (SKILL.md, Route A).
 2. Swap each read in the report: Get Actor Of Class (`BP_<Mod>_S2MM`) > Cast > the variable with the setting's name, wired
    where the MCM value went; delete the MCM node. Or `S2MM_Get` on the manager.
 3. Remove the MCM interface (Class Settings > Implemented Interfaces > trash), the remaining MCM calls, and the
    `ModConfigurationMenu` entry from the `.uplugin`. Restart the kit, compile, Package.
-4. Mod page: S2MM is the requirement now, MCM is not. Players who use MCM lose the settings page.
+4. Mod page: S2MM is the requirement now, MCM is not. Players who use only MCM lose the settings page.
 
 Not yet done on a real published MCM mod: the converter was built against MCM's public names and checked on a test
-Blueprint with Bool, Int, Float, ComboBox, Vector, String and Keybind settings (Button and Rotator not in that test).
-Treat its first real run as a test and read the report line by line.
+Blueprint with Bool, Int, Float, ComboBox, Vector and String settings (Keybind, Button and Rotator not in a run of the
+current script). Treat its first real run as a test and read the report line by line.
