@@ -174,6 +174,8 @@ def main():
         ti = int(re.sub(r'\D', '', t)) if t and re.search(r'\d', t) else (MCM_TYPES.index(t) if t in MCM_TYPES else None)
         if ti is None:
             skipped.append((where, '%s: the type is %s, not typed in' % (sid, r['Type_how']))); continue
+        if not 0 <= ti < len(MCM_TYPES):   # (1.3.0) a type number MCM does not have: skip the row, do not stop the run
+            skipped.append((where, '%s: MCM type "%s" is not one the converter knows (it knows %s)' % (sid, t, ', '.join(MCM_TYPES)))); continue
         mt = MCM_TYPES[ti]
         if r['Category'] and r['Category'] != cat:
             cat = r['Category']
@@ -198,8 +200,19 @@ def main():
             v = r['VectorValue' if mt == 'Vector' else 'RotatorValue'] or '0,0,0'
             parts = [num(x) for x in re.findall(r'-?[\d.]+(?:e-?\d+)?', v)][:3] + [0, 0, 0]
             s.update(type='color', default=parts[:3])
-            if mt == 'Rotator':
-                notes.append('%s was an MCM Rotator: it is three numbers (pitch, yaw, roll) in S2MM; make a Rotator from the vector.' % sid)
+            # (1.3.0) S2MM has no free three-number setting: this is a colour row, and S2MM_AddColor takes its range from the default
+            what = 'an MCM Rotator (pitch, yaw, roll; make a Rotator from the vector where you use it)' if mt == 'Rotator' else 'an MCM Vector'
+            d3 = parts[:3]
+            if any(x < 0 or x > 255 for x in d3):
+                fit = ('its default %s has a part below 0 or above 255, so the settings check will refuse it: drop the row, or add three '
+                       'number rows by hand and make the vector from them' % d3)
+            elif all(x <= 1 for x in d3):
+                fit = ('its default %s has no part above 1, so S2MM treats it as a 0 to 1 colour (decimals kept); fine if it really is a '
+                       'colour, otherwise drop the row or add three number rows by hand' % d3)
+            else:
+                fit = ('its default %s has a part above 1, so S2MM treats it as a 0 to 255 colour; fine if it really is a colour, '
+                       'otherwise drop the row or add three number rows by hand' % d3)
+            notes.append('%s was %s: S2MM has no free three-number setting, so it became a colour row (three number boxes); %s.' % (sid, what, fit))
         elif mt == 'Button':
             s.update(type='button', text='PRESS')
             notes.append('%s was an MCM button: in S2MM a press reaches S2MM_OnValue with LastValue "press" (the made graph has a Branch for it: '

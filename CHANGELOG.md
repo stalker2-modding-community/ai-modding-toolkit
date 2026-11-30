@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- stalker2-mod-menus: the MCM converter skips a row with a type number it does not know instead of stopping, and notes
+  for every MCM Vector and Rotator which colour range S2MM gives it (0 to 1, 0 to 255, or refused by the settings check);
+  references/convert-mcm.md says the same in its type table.
 - stalker2-mod-menus (new): in-game settings for a mod through a mod menu API. S2MM (Stalker 2 Mod Menu, MIT) is a settings page in the
   game's Esc menu with values per save file. Two ways in: S2MM's own API (the toolkit scripts that write a mod's settings Blueprints and pastes
   from a settings file, `s2mm_make.py`, with S2MM 1.3.0's rules for authors) and the MCM API, whose mods S2MM 1.3.0's

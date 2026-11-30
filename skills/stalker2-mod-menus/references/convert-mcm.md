@@ -41,8 +41,8 @@ One header per MCM category. Several MCM mod ids in one mod: all go under one S2
 | Int | `intnumber` | MCM numbers have no range; for a slider set `intslider` with `min` / `max` |
 | Float | `number` | keeps MCM's controller step (0.1 if none); `slider` with `min` / `max` for a slider |
 | ComboBox | `choice` | variable = option index; `|` in an option becomes `/` |
-| Vector | `color` | Vector variable |
-| Rotator | `color` | pitch, yaw, roll as a Vector; make a Rotator where used |
+| Vector | `color` (three number boxes) | Vector variable. S2MM has no free three-number setting, so it is a colour row, ranged by its default: 0 to 1 when no part is above 1, else 0 to 255. A part below 0 or above 255 (a position, an angle) fails the settings check. The report's note says which case; if it is not a colour, drop the row or add three number rows by hand |
+| Rotator | `color` (three number boxes) | pitch, yaw, roll as a Vector; make a Rotator where used. Same limits as Vector: a negative angle or one above 255 fails the check |
 | Button | `button` | a press reaches S2MM_OnValue with LastValue `press`; move the mod's MCM press logic to the made Branch |
 | Keybind | `key` | the variable is the key's NAME (String). The default is left empty and the settings check stops until it is written. `None` = the player cleared it |
 | String, Transform | not converted | S2MM has no text field or transform setting |
@@ -51,6 +51,7 @@ One header per MCM category. Several MCM mod ids in one mod: all go under one S2
 - A setting id, type, default or option list wired from other nodes (worked out at run time). The report names each one.
   Write those values into the settings file by hand.
 - Settings registered from C++ or from another plugin.
+- A type number that is not one of the ten above: the row goes to Not converted with the type named, and the run goes on.
 
 ## After the conversion
 1. Check `<Mod>/S2MM/out/s2mm_settings.json` (labels, defaults, options), copy it one folder up to
