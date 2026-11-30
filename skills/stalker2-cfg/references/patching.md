@@ -117,9 +117,10 @@ Both statements stay until one is disproven in game. Tell the user which one a d
    crash on console or a stack overflow).
 2. The game writes `%LOCALAPPDATA%/Stalker2/Saved/Logs/SIDDup.err` (SIDs defined twice) and `Mod conflicts.csv`
    (cfg files changed by more than one pak) at every launch: check them with your build installed.
-   With two negative values, the Zone Kit reports a `ValueMin` / `ValueMax` error on an effect that works in game
-   (field report, not tested by this pack): check such an effect in game before changing it.
-3. Pack the cfg pak (stalker2-paks) and run the loud check in game (stalker2-testing).
+3. Zone Kit mods: read the kit's own cfg errors, but not every one is real. A consumable whose effect has `ValueMin`
+   and `ValueMax` both negative (and different) got a `ValueMin < ValueMax` error in the Zone Kit while the effect
+   worked in game (field report, not tested by this pack): check such an effect in game before changing it.
+4. Pack the cfg pak (stalker2-paks) and run the loud check in game (stalker2-testing).
 
 Sections 2, 4 and 5 use upstream material from two authors:
 Adapted from the Stalker 2 modding harness (github.com/noahsemus/stalker2-modding-harness, MIT, copyright Noah Semus); this part was contributed there by sdwvit.

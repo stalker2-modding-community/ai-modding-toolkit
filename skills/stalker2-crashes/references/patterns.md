@@ -52,7 +52,7 @@ The package was cooked against a different version of its parent class or of a s
 casing. Treat any SID typed by hand in a test the same way.
 A field report put it at `EXCEPTION_ACCESS_VIOLATION reading address 0x0`, `Stalker2-Win64-Shipping+0x8484b5`, the
 same address as a save-load crash from an ObjPrototype that lost its `AgentType` (stalker2-cfg, refkey-to-bpatch
-trap). Offsets change with every build.
+trap). The reports name no build; offsets change with every build.
 
 ## 3. Patch root keyed by SID (A-Life Director crash)
 **Signs**: a `{bpatch}` of an A-Life preset or similar singleton struct crashes once the Director runs; the same
@@ -177,9 +177,9 @@ then on.
 - `%LOCALAPPDATA%/Stalker2/Saved/Logs/Stalker2.log` holds pak mounts, asserts and the crash summary. Beside it:
   `Stalker2_2.log` and `Stalker2-backup-*.log`.
 - Read the logs yourself when you can reach them; do not ask a tester to paste them.
-- `LogParserNode: Warning: File '...' does not exist. Failed to append ParserNode from file` is noise: the loader
-  looks for every prototype type in each config path, and a mod lacks most of them. One session with a Zone Kit mod
-  installed logged 364 of them and ran normally (seen in this pack's logs). Skip them when triaging.
+- `LogParserNode: Warning: File '...' does not exist. Failed to append ParserNode from file` is mostly noise (364
+  in one normal session with a Zone Kit mod, this pack's logs; inferred cause: the loader tries every prototype type
+  per config path). A misspelled refurl may log the same line: read those whose path your mod ships or references.
 - Blueprint `Print String` is stripped from the shipping game, so a Blueprint mod writes nothing to the log: its
   silence proves nothing (tracing a Blueprint: stalker2-blueprints).
 - Player rebinds and settings live in `%LOCALAPPDATA%/Stalker2/Saved/CustomizeControls.cfg` and

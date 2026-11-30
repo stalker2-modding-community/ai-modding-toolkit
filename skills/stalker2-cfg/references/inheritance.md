@@ -1,8 +1,9 @@
 # refkey, refurl and the two kinds of mod
 
 How a struct inherits from another, which refurl form a Zone Kit mod and a plain pak mod each need, the refurl and
-refkey shapes that overflow the stack, array rules and DLC tables. Sections 2 and 3 come from a modder's field report
-and from s2cfgtojson's notes (its readme, by sdwvit); the rest is adapted from the harness credited in the last line.
+refkey shapes that overflow the stack, array rules and DLC tables. Sections 2 and 3 come from modders' field reports
+(marked where this pack has not tested them) and from s2cfgtojson's notes (its readme, by sdwvit); the rest is adapted
+from the harness credited in the last line.
 
 ## Contents
 1. refkey and refurl
@@ -59,25 +60,25 @@ no special treatment. Only Zone Kit (Game Feature) mods turn config paths on (al
 - Seen in a Zone Kit cook (harness): a relative refurl resolves only inside its own config path. From
   `ModGameData/<Mod>/EffectPrototypes/X.cfg`, `{refurl=../EffectPrototypes.cfg}` reached nothing, with no warning; the
   cook then failed with `FParserNode.EnsureNoEntryChildNotExist ... has missing child for Key '<name>'` once per
-  unfilled key. `{refurl=@BaseGame/EffectPrototypes.cfg; refkey=...}` fixed it.
+  unfilled key. `{refurl=@BaseGame/EffectPrototypes.cfg; refkey=...}` fixed it. A field report counted 253 such
+  errors for one relative refurl (not tested by this pack): look for the reference, not the keys.
 - Kept side by side: the harness also states that a Zone Kit mod's patches under `GameLite/GameData/` are already in
-  `BaseGame`, so relative paths work there (observed in the cook, on PC). The field report says relative refurls in a
+  `BaseGame`, so relative paths work there (observed in the cook, on PC). A field report says relative refurls in a
   Zone Kit mod break on console even when PC works, and does not separate the two folders. In a Zone Kit mod write
   `@BaseGame/` in every file.
-- The Zone Kit's play-in-editor (PIE) is stricter than the game (field report, not tested by this pack). New SIDs
-  in a mod's `GameData/` with a relative refurl (`ConsumablePrototypes.cfg`, `../ConsumablePrototypes.cfg`,
-  `Flesh.cfg`) gave "missing child" errors in PIE, then `EXCEPTION_STACK_OVERFLOW` when the item was created and an
-  access violation when the mutant was spawned. The same mod, packaged, worked in game; `@BaseGame/...` worked in
-  both. One more reason for `@BaseGame/` everywhere.
-- One unresolved reference gives one "missing child" error per key it should have filled (one mod logged 253 for a
-  single relative refurl): look for the reference, not the keys. The same error with an empty SID came from an item
-  generator with `ItemGeneratorPrototypeSID` under a category other than SubItemGenerator (field report).
-- Another mod's `ModGameData` can be inherited from (`refurl=@<OtherMod>/...`) but not patched: no folder in a mod
-  targets another mod's config path (field report, not tested by this pack). To change it, ask its author or ship a
-  replacement build of that mod.
+- The Zone Kit's play-in-editor (PIE) does not resolve a relative refurl from the mod's own `GameLite/GameData/`
+  (field report, not tested by this pack). New SIDs there with a relative refurl (`ConsumablePrototypes.cfg`,
+  `../ConsumablePrototypes.cfg`, `Flesh.cfg`) gave "missing child" errors in PIE, then `EXCEPTION_STACK_OVERFLOW`
+  when the item was created and an access violation when the mutant was spawned. The same files worked in the
+  packaged game (the report names no platform), which fits the cook result above. `@BaseGame/...` worked in PIE from
+  `GameLite/GameData/` and from `ModGameData/`. One more reason for `@BaseGame/` everywhere.
+- Another mod's `ModGameData` can be inherited from (`refurl=@<OtherMod>/...`), but no patch folder targets another
+  mod's config path (field report, not tested by this pack). Open option, untested: a higher-priority pak shipping the
+  same path, `Mods/<OtherMod>/Content/GameLite/ModGameData/<OtherMod>/...`, might replace that file outright
+  (patching.md, section 3: same path replaces). Otherwise ask its author or ship a replacement build of that mod.
 
 ## 3. Shapes that overflow the stack
-Sign: `EXCEPTION_STACK_OVERFLOW` while cfg loads. Both shapes come from the field report.
+Sign: `EXCEPTION_STACK_OVERFLOW` while cfg loads. Both shapes come from field reports.
 - **A `@BaseGame` refurl to the same file that is being patched** (a struct in `ObjPrototypes/<patch>.cfg` with
   `refurl=@BaseGame/ObjPrototypes.cfg`) can loop in the Zone Kit until the stack overflows. Use `{bpatch}`, or write
   the struct out in full. Some files (EffectPrototypes) are reported fine; the cause is unknown.
@@ -95,8 +96,11 @@ Sign: `EXCEPTION_STACK_OVERFLOW` while cfg loads. Both shapes come from the fiel
 - Add to a vanilla `[*]` list: bpatch the list with the NEXT FREE INDEX. A `[*]` inside a bpatch appends again on
   every apply.
 - Change one entry of an inherited list: restate only that index.
-- A list entry can also have a NAME instead of an index (`MyMod = Value`); modders use named entries to append
-  without clashing with other mods' indices (field report, not tested by this pack).
+- A list entry can also have a NAME instead of an index (`MyMod = Value`). Modders use named entries to append
+  without taking an index another mod also takes, and report that it works in most bpatch list additions, but
+  `DialogActions` ignores named entries: there each added entry needs its own numeric index (field reports, not
+  tested by this pack). So the next free index stays the default; a name is an option where your test shows it
+  applied, never in `DialogActions`.
 - **`PreinstalledAttachmentsItemPrototypeSIDs`: never bpatch a single entry.** A partial bpatch replaced the whole
   list in game and stripped weapons' hidden built-in magazines and silencers (verified in game). Re-emit the full
   list without bpatch, keeping vanilla's `bskipref` entry.
@@ -104,7 +108,8 @@ Sign: `EXCEPTION_STACK_OVERFLOW` while cfg loads. Both shapes come from the fiel
   block (only its patched fields), not to the vanilla `X` (verified in game, 2.0). For an ObjPrototype that drops
   `AgentType` from the chain, and the game crashed with an access violation on load or when the NPC spawned, with no
   log line. Fix: give the new struct the vanilla `refurl`/`refkey` of `X` and restate the bpatched fields in it, or
-  (untested) move the bpatch to another file.
+  (untested) move the bpatch to another file. Two field reports put this crash at
+  `Stalker2-Win64-Shipping+0x8484b5` (the reports name no build; offsets change with every build).
 - Some lists are parallel arrays indexed together (consumable `EffectPrototypeSIDs` / `EffectsDisplayTypes` /
   `ShouldShowEffects`): keep their indices aligned.
 - `{bskipref}` appears to mark a struct or value that skips the inherited content (meaning inferred; vanilla

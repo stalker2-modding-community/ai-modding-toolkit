@@ -68,6 +68,8 @@ Data-only, no equip callback. Chain:
   generators), `Weight` (relative priority among entries, loadouts), `Chance` (independent roll, `1` = always,
   consumables), `MinCount` / `MaxCount`, `MinDurability` / `MaxDurability`, `AmmoMinCount` / `AmmoMaxCount` (vanilla
   also has 3 typos `AmmoMaxcount`), `bRequireAmmo`, `bRequireWeapon`, `bUnloadedWeapon`, `Attaches`, `Upgrades`.
+- `ItemGeneratorPrototypeSID` under a category other than `SubItemGenerator` gave a Zone Kit
+  `EnsureNoEntryChildNotExist ... missing child` error with an empty SID (field report, not tested by this pack).
 - **`PlayerRank` is the player's rank,** not the wearer's: an NPC generator hands out gear by the player's progress.
 - Name families: `GeneralNPC_*`, `GuardNPC_*`, `GeneralZombie_*` (NPC loadouts), `Trader_*`, `Bartender_*`,
   `Medic_*`, `Technician_*` and per-location vendors. Medic stocks are
