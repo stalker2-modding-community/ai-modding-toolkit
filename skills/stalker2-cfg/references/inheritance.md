@@ -74,7 +74,7 @@ no special treatment. Only Zone Kit (Game Feature) mods turn config paths on (al
   `GameLite/GameData/` and from `ModGameData/`. One more reason for `@BaseGame/` everywhere.
 - Another mod's `ModGameData` can be inherited from (`refurl=@<OtherMod>/...`), but no patch folder targets another
   mod's config path (field report, not tested by this pack). Open option, untested: a higher-priority pak shipping the
-  same path, `Mods/<OtherMod>/Content/GameLite/ModGameData/<OtherMod>/...`, might replace that file outright
+  same path, `Stalker2/Mods/<OtherMod>/Content/GameLite/ModGameData/<OtherMod>/...`, might replace that file outright
   (patching.md, section 3: same path replaces). Otherwise ask its author or ship a replacement build of that mod.
 
 ## 3. Shapes that overflow the stack
@@ -108,8 +108,8 @@ Sign: `EXCEPTION_STACK_OVERFLOW` while cfg loads. Both shapes come from field re
   block (only its patched fields), not to the vanilla `X` (verified in game, 2.0). For an ObjPrototype that drops
   `AgentType` from the chain, and the game crashed with an access violation on load or when the NPC spawned, with no
   log line. Fix: give the new struct the vanilla `refurl`/`refkey` of `X` and restate the bpatched fields in it, or
-  (untested) move the bpatch to another file. Two field reports put this crash at
-  `Stalker2-Win64-Shipping+0x8484b5` (the reports name no build; offsets change with every build).
+  (untested) move the bpatch to another file. Two field reports describe this crash as the same null access violation
+  that spawning a missing SID gives (stalker2-crashes).
 - Some lists are parallel arrays indexed together (consumable `EffectPrototypeSIDs` / `EffectsDisplayTypes` /
   `ShouldShowEffects`): keep their indices aligned.
 - `{bskipref}` appears to mark a struct or value that skips the inherited content (meaning inferred; vanilla

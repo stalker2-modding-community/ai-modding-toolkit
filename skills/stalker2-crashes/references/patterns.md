@@ -50,9 +50,8 @@ The package was cooked against a different version of its parent class or of a s
 **Means**: the SID does not exist. SIDs are the exact ObjPrototypes record names, case included (`Blinddog`, not
 `BlindDog`). **Checks**: read the name from the decoded table (stalker2-gamedata) before spawning; never guess the
 casing. Treat any SID typed by hand in a test the same way.
-A field report put it at `EXCEPTION_ACCESS_VIOLATION reading address 0x0`, `Stalker2-Win64-Shipping+0x8484b5`, the
-same address as a save-load crash from an ObjPrototype that lost its `AgentType` (stalker2-cfg, refkey-to-bpatch
-trap). The reports name no build; offsets change with every build.
+A field report gives `EXCEPTION_ACCESS_VIOLATION reading address 0x0`, the same crash as a save load with an
+ObjPrototype that lost its `AgentType` (stalker2-cfg, refkey-to-bpatch trap).
 
 ## 3. Patch root keyed by SID (A-Life Director crash)
 **Signs**: a `{bpatch}` of an A-Life preset or similar singleton struct crashes once the Director runs; the same
