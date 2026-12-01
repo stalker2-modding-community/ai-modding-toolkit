@@ -36,18 +36,14 @@ to local tools on your own PC over loopback (`127.0.0.1`):
   the registry (read-only) and writes only its own config file in `%APPDATA%/stalker2-skill-pack/`.
 - They call external tools you installed yourself: retoc, repak, the Zone Kit editor and cook commandlet, Node,
   dotnet. `npm install` in stalker2-cfg's scripts folder downloads s2cfgtojson from npm; you run that once yourself.
-- Some scripts are run inside the Zone Kit editor's Python (stalker2-blueprints, stalker2-mod-menus, stalker2-voiceover,
-  stalker2-zonekit). They read or change assets of your own mod in the kit. stalker2-mod-menus' `s2mm_make.py` also
-  edits that mod's `.uplugin` (adds the S2MM dependency) and writes its output under the mod's own folder;
-  `s2mm_convert_mcm.py` only reads the mod.
+- Some scripts are run inside the Zone Kit editor's Python (stalker2-blueprints, stalker2-voiceover,
+  stalker2-zonekit). They read or change assets of your own mod in the kit.
 - `s2sav.py` (stalker2-saves) reads save files. Its `pack` command writes a new save file, never over an existing
   one, and is untested in game: work on a copy.
 - Scripts that edit a binary file (in stalker2-zonekit: `sdk_renew_state_id.py`, `sdk_code_patch.py`,
   `zen_add_redirect.py` when editing in place) write a `.bak` copy first unless you pass `--no-backup`.
-- `paste_pages.ps1` (stalker2-blueprints) and the `copy_window.ps1` that `s2mm_make.py` writes (stalker2-mod-menus) open a
-  small window with one Copy button per paste text. They read those text files and write to the clipboard, nothing else.
-  `copy_window.cmd`, written beside it, starts that one window with `-ExecutionPolicy Bypass` (for that process only,
-  your policy is not changed), because "Run with PowerShell" is refused where scripts are restricted.
+- `paste_pages.ps1` (stalker2-blueprints) opens a small window with one Copy button per page of Blueprint paste text.
+  It reads those text files and writes to the clipboard, nothing else.
 - `pak_park.py` (stalker2-paks) moves paks between ~mods and `<game>/_parked_mods/`; it is the only script that moves your mods.
 - Read any script before running it. They are plain Python or JavaScript.
 
