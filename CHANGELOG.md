@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- stalker2-blueprints: references/kit-proven.md, Blueprint and kit facts proven in game while building a mod settings
+  menu (paste defaults that vanish, action nodes that look pure, the save-game hook, input, menus and widgets, headless
+  kit edits, checking a paste).
 - installer: added `--exclude <names or numbers>` for `--install`, added the `zonekit` preset, and kept groups, presets and
   token estimates working when `install.py` runs directly from a source checkout without a prebuilt `catalog.json`.
 - stalker2-zonekit: `scripts/niagara_constants.py` reads a Niagara system's module constants straight from the uncooked
