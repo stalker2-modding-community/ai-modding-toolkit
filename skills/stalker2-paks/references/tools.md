@@ -10,6 +10,7 @@
 7. Listing everything the game ships
 8. Leaving assets out of a Zone Kit pak
 9. Notes from the modding harness: the game's own paks, name search
+10. Where a Zone Kit mod's paks must sit
 
 Tools: retoc (trumank and Archengius), repak (trumank). Put `oo2core_9_win64.dll` next to each exe. Scripts in this
 skill find them through `scripts/s2paths.py` (`python scripts/s2paths.py` shows what it found).
@@ -122,6 +123,11 @@ same plain paks.
   (ASCII and UTF-16LE). A hit in a `.utoc` or `.pak` means that pak ships the package; a hit only in a `.ucas` means something
   references it. Per asset, the last-mounted pak wins outright. `scripts/mods_conflicts.py --all` lists the shipped packages
   from the real manifests.
+
+## 10. Where a Zone Kit mod's paks must sit
+- A Zone Kit mod's paks outside `~mods` (`Paks/<Folder>/`) still mount and its `GameData` patches apply, but its
+  config path stays off: its `ModGameData` content is missing, and spawning from it can crash (field report, not
+  tested by this pack). Install Zone Kit mods under `~mods`.
 
 Section 9 comes from the harness; its edition pak line was contributed there by sdwvit.
 Adapted from the Stalker 2 modding harness by Noah Semus (github.com/noahsemus/stalker2-modding-harness, MIT).
