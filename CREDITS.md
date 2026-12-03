@@ -47,6 +47,8 @@ Every file adapted or copied from the harness says so. This notice applies to al
 | trumank | [repak](https://github.com/trumank/repak) (MIT or Apache-2.0) | Plain paks. |
 | atenfyr | [UAssetAPI](https://github.com/atenfyr/UAssetAPI) (MIT) | uasset-dump; NuGet fetches it when you build. |
 | Audiokinetic | Wwise and its authoring API (WAAPI) | stalker2-audio and stalker2-voiceover describe working with a Wwise project. Not included; its licence terms are Audiokinetic's. |
+| Boson AI | [Higgs Audio v3](https://huggingface.co/bosonai/higgs-tts-3-4b) weights (Research and Non-Commercial License) | stalker2-voiceover's `higgs_lines.py` runs them; you download them yourself. |
+| Saganaki22 | [Higgs_v3-TTS-ComfyUI](https://github.com/Saganaki22/Higgs_v3-TTS-ComfyUI) (MIT) | `higgs_lines.py` imports its `native.py` from your own checkout. No code included. |
 | Heroic Games Launcher, Valve (Proton) | Heroic, Proton | stalker2-linux describes running the Zone Kit and the game with them. |
 | GSC Game World, Epic Games | The game, the Zone Kit, Unreal Engine, Oodle | No game, kit or engine files or code are included. |
 

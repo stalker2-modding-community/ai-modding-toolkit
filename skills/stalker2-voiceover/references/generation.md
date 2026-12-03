@@ -31,7 +31,9 @@ The user installs these; the scripts download nothing.
    `native.py`, the plain PyTorch path; ComfyUI itself is not needed. Read that file before running it: it is
    third-party code.
 3. The model weights `bosonai/higgs-tts-3-4b` from Hugging Face (4B parameters, run in bf16 on a 24 GB card).
-4. For checks: a second venv with `praat-parselmouth`, numpy and soundfile (`analyze_take.py`).
+   Their licence is Boson AI's Research and Non-Commercial License (the ComfyUI node code is MIT): check its terms
+   before publishing a mod with generated voices.
+4. For checks: a second venv with `praat-parselmouth` and numpy (`analyze_take.py`).
 
 Only one generation ran on the GPU at a time: jobs were queued on a lock file
 (for example `flock <lockfile> python -I higgs_lines.py ...`).
@@ -39,8 +41,9 @@ Only one generation ran on the GPU at a time: jobs were queued on a lock file
 ## References
 - One clip per speaker and language: a few calm vanilla lines of that voice joined into 20 to 30 s, plus the exact
   words spoken in it (`text` in the script).
-- Vanilla voice lines are in the kit's `Voices/<language>/` banks; their words are the subtitles of the same phrase
-  SID (stalker2-localization).
+- Vanilla voice lines are loose WAV originals in the kit:
+  `<kit>/O/Voices/<English(US) or Ukrainian(UA)>/S2_Live/VO_<speaker>_<key>.wav` (references/lipsync.md); their
+  words are the subtitles of the same phrase SID (stalker2-localization).
 - A reference in the wrong mood colours every take. For a voice that also shouts, keep a second, angry reference
   and use it only for those lines.
 - The accent comes from the clip, so each language got its own reference in that language.
@@ -55,7 +58,7 @@ Tags seen working: `<|prosody:expressive_low|>`, `<|prosody:expressive_high|>`, 
 `<|prosody:pause|>`, `<|prosody:long_pause|>`, `<|prosody:speed_slow|>`, `<|emotion:bitterness|>`,
 `<|emotion:determination|>`, `<|emotion:amusement|>`, `<|emotion:surprise|>`, `<|emotion:anger|>`,
 `<|emotion:contemplation|>`.
-- Untagged text already won the A/B; tagged text was preferred over it for its stronger emotion.
+- Higgs won the A/B even untagged; with tags it was preferred again, for stronger emotion.
 - What worked: `expressive_low` at the start of the line, the strong emotion late in the sentence.
 - One tag per sentence start. Two tags stacked together leak a glitch into the audio.
 - A tag right before a word can break that word's stress: keep tags away from words with a hard stress.
@@ -86,7 +89,8 @@ Generate translations only after the source line is approved, and copy its deliv
 ## Checking takes
 - `scripts/analyze_take.py --ref <reference.wav> <take>...` prints length, pauses, syllable rate, pitch against the
   speaker's reference in semitones, and whether each phrase ends falling (statement) or rising (question). Useful to
-  explain a note such as "sounds like a question" in numbers.
+  explain a note such as "sounds like a question" in numbers. The pitch range is set for male voices; pass
+  `--female` for a female speaker.
 - Wrong voice: a speaker-embedding model (for example WavLM x-vectors) flags takes that sit closer to another
   speaker's reference. Reliable for distinct voices, noisy for similar ones; the user approved many flagged takes.
 - If the user changes a line's words while approving it, the subtitle must change to match.
@@ -106,4 +110,6 @@ With hundreds of takes, the user needs a page to listen and give notes; build a 
 
 ## Traps
 - Keep the game's voice files and the generated takes out of a public repo: they are derived from GSC audio.
+- A published mod with voices cloned from vanilla speakers is still built on GSC's recordings: check GSC's modding
+  terms (or ask them) before release; this pack does not know where GSC stands on it.
 - The speaker name used later in `VO_<speaker>_...` must have no `_` (SKILL.md, Traps).

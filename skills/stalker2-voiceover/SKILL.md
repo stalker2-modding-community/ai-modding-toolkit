@@ -47,8 +47,8 @@ stalker2-audio. Player animation: stalker2-animation.
 - **The legacy phrase fields** (`AKEventName` and the others in references/pieces.md) play nothing.
 
 ## Making a voiced line
-1. **Takes**: generated on a local GPU (references/generation.md) or recorded; one WAV per line and language, padded with about 0.1 s of trailing silence before import. Tight takes
-   make speaker changes sound rushed, dialog cfgs have no per-phrase delay (`PreblendTime` / `BlendExpForEaseInOut`
+1. **Takes**: generated on a local GPU (references/generation.md) or recorded; one WAV per line and language,
+   padded with about 0.1 s of trailing silence before import. Tight takes make speaker changes sound rushed, dialog cfgs have no per-phrase delay (`PreblendTime` / `BlendExpForEaseInOut`
    are sequence camera blends), and a Wwise initial delay would put lip-sync out of step.
 2. **Wwise**: one Sound Voice (EN + UA sources) and one Event `VO_<speaker>_<PhraseSID>` per phrase, banks for just
    those events, then the event assets (`AkAudioEvent`). Recipe and traps: stalker2-audio.

@@ -5,7 +5,7 @@ usage: python -I higgs_lines.py --higgs-src <dir> --model <dir> <lines.json> <ou
 --higgs-src  your checkout of github.com/Saganaki22/Higgs_v3-TTS-ComfyUI (tested at v0.1.9). Only its native.py
              (the plain PyTorch path) is imported; ComfyUI is not needed. Env HIGGS_SRC works too.
 --model      the bosonai/higgs-tts-3-4b folder: either the folder holding config.json, or a Hugging Face cache
-             "snapshots" folder (its first snapshot is used). Env HIGGS_MODEL works too.
+             "snapshots" folder (its newest snapshot is used). Env HIGGS_MODEL works too.
 lines.json   {"refs": {"<speaker>": {"wav": "<reference clip>", "text": "<exact words of the clip>"}},
               "lines": [{"n": 1, "sid": "<phrase SID>", "speaker": "<speaker>", "text": "<tagged text>"}, ...]}
 
@@ -36,10 +36,11 @@ def expected(text):
 def model_dir(path):
     if os.path.isfile(os.path.join(path, 'config.json')):
         return path
-    snaps = sorted(os.listdir(path)) if os.path.isdir(path) else []
+    snaps = [os.path.join(path, d) for d in os.listdir(path)] if os.path.isdir(path) else []
+    snaps = [d for d in snaps if os.path.isfile(os.path.join(d, 'config.json'))]
     if not snaps:
         sys.exit('no model at %s' % path)
-    return os.path.join(path, snaps[0])
+    return max(snaps, key=os.path.getmtime)
 
 
 def main():
@@ -49,8 +50,10 @@ def main():
     ap.add_argument('--higgs-src', default=os.environ.get('HIGGS_SRC'))
     ap.add_argument('--model', default=os.environ.get('HIGGS_MODEL'))
     ap.add_argument('--takes', type=int, default=1, help='good takes to keep per line')
-    ap.add_argument('--tries', type=int, default=6, help='seeds to try per line')
+    ap.add_argument('--tries', type=int, default=6, help='seeds to try per line (at most %d)' % len(SEEDS))
     a = ap.parse_args()
+    if not 1 <= a.tries <= len(SEEDS):
+        sys.exit('--tries must be 1..%d' % len(SEEDS))
     if not a.higgs_src or not a.model:
         sys.exit('give --higgs-src and --model (or set HIGGS_SRC and HIGGS_MODEL)')
     sys.path.insert(0, a.higgs_src)
@@ -71,6 +74,8 @@ def main():
     for line in script['lines']:
         ref = script['refs'][line['speaker']]
         secs, (lo, hi) = expected(line['text'])
+        if not re.fullmatch(r'[A-Za-z0-9_.-]+', line['sid']) or line['sid'].strip('.') == '':
+            sys.exit('line %s: sid %r is not a plain file name' % (line['n'], line['sid']))
         ldir = os.path.join(a.out_dir, '%02d_%s' % (line['n'], line['sid']))
         os.makedirs(ldir, exist_ok=True)
         kept, tried = [], []
@@ -81,7 +86,7 @@ def main():
                 reference_text=ref['text'], max_new_tokens=min(1536, int((hi * 1.3 + 1) * TOKENS_PER_S)),
                 temperature=0.8, top_p=0.95, top_k=50, seed=seed, trim_reference_audio=True,
                 silence_threshold_db=-42.0, max_reference_seconds=30.0)
-            audio = out['waveform'].squeeze().numpy() if isinstance(out, dict) else out
+            audio = out['waveform'].detach().cpu().float().reshape(-1).numpy() if isinstance(out, dict) else out
             audio = native.trim_silence_edges(torch.from_numpy(audio), sr, -45.0).numpy()
             dur = len(audio) / sr
             ok = lo <= dur <= hi
