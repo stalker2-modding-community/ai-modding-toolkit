@@ -4,6 +4,17 @@
 - stalker2-voiceover: references/generation.md covers generating voice takes on a local GPU with Higgs Audio v3 (setup,
   reference clips, tagging rules, translations, a spec for a local review site); added `scripts/higgs_lines.py` and
   `scripts/analyze_take.py`.
+- stalker2-blueprints: references/kit-proven.md, Blueprint and kit facts proven in game while building a mod settings
+  menu (paste defaults that vanish, action nodes that look pure, the save-game hook, input, menus and widgets, headless
+  kit edits, checking a paste).
+- stalker2-cfg, stalker2-crashes, stalker2-gamedata, stalker2-paks: field reports from modders, each marked "not tested
+  by this pack": relative refurls from a mod's `GameLite/GameData/` failing in the Zone Kit's play-in-editor while the
+  packaged mod works, many "missing child" errors from one unresolved reference (and the empty-SID item generator case),
+  another mod's ModGameData not patchable through a folder (a same-path pak as an untested option), named list entries
+  (ignored by `DialogActions`), file naming for patch order, a Zone Kit ValueMin / ValueMax error with two negative
+  values, the null access violation shared by the missing-SID spawn crash and the refkey-to-bpatch crash, and Zone Kit
+  mods installed outside `~mods` losing their ModGameData. The "Failed to append ParserNode" log warnings are noted as
+  mostly noise (seen in this pack's logs), with the case where they are not.
 - installer: added `--exclude <names or numbers>` for `--install`, added the `zonekit` preset, and kept groups, presets and
   token estimates working when `install.py` runs directly from a source checkout without a prebuilt `catalog.json`.
 - stalker2-zonekit: `scripts/niagara_constants.py` reads a Niagara system's module constants straight from the uncooked

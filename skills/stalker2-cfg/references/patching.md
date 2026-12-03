@@ -29,7 +29,8 @@ Paths below `Stalker2/Content/GameLite/GameData/`.
 - A sibling file also loads: `CoreVariables.cfg_patch_<Mod>` next to `CoreVariables.cfg` (seen working in installed
   mods; GSC describes patches in the Zone Kit support article "Config patches").
 - Order in which several patch files of one folder apply: not verified (third-party `zz` prefixes assume
-  alphabetical).
+  alphabetical; one modder names compatibility patches `..._patchzIndex5<Mod>.cfg` so they sort after the mod they
+  patch). Section 3 shows a later-sorting pak losing a field anyway: do not build on order.
 - DLC data is separate: patch `DLCGameData/{DLC1,Deluxe,PreOrder,Ultimate}/...` too for DLC items and weapons.
 - Zone Kit mods: patch files ship as loose files under the GameData path in the mod's OverrideContent pak. New
   prototypes (effects, items, quest nodes) are plain `.cfg` files in the mod's
@@ -116,7 +117,10 @@ Both statements stay until one is disproven in game. Tell the user which one a d
    crash on console or a stack overflow).
 2. The game writes `%LOCALAPPDATA%/Stalker2/Saved/Logs/SIDDup.err` (SIDs defined twice) and `Mod conflicts.csv`
    (cfg files changed by more than one pak) at every launch: check them with your build installed.
-3. Pack the cfg pak (stalker2-paks) and run the loud check in game (stalker2-testing).
+3. Zone Kit mods: read the kit's own cfg errors, but not every one is real. A consumable whose effect has `ValueMin`
+   and `ValueMax` both negative (and different) got a `ValueMin < ValueMax` error in the Zone Kit while the effect
+   worked in game (field report, not tested by this pack): check such an effect in game before changing it.
+4. Pack the cfg pak (stalker2-paks) and run the loud check in game (stalker2-testing).
 
 Sections 2, 4 and 5 use upstream material from two authors:
 Adapted from the Stalker 2 modding harness (github.com/noahsemus/stalker2-modding-harness, MIT, copyright Noah Semus); this part was contributed there by sdwvit.

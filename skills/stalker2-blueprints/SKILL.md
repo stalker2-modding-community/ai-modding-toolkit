@@ -66,6 +66,7 @@ Keep settings as actor variables with defaults; an optional Mod Configuration Me
   sprint and reload or quest doors behave.
 - Read references/ui-looting-facts.md before work on the PDA, item pickup, the loot window or other game UI.
 - Read references/rendering-facts.md before promising a change to reflections, ray tracing or NPC hair.
+- Read references/kit-proven.md before pasting typed 0 / false defaults, save-game data, menu entries or headless kit edits.
 - Read references/mcm.md before overriding an asset other mods may share, and before adding Mod Configuration Menu
   settings.
 
