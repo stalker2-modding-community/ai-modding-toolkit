@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- stalker2-voiceover: references/generation.md covers generating voice takes on a local GPU with Higgs Audio v3 (setup,
+  reference clips, tagging rules, translations, a spec for a local review site); added `scripts/higgs_lines.py` and
+  `scripts/analyze_take.py`.
 - stalker2-blueprints: references/kit-proven.md, Blueprint and kit facts proven in game while building a mod settings
   menu (paste defaults that vanish, action nodes that look pure, the save-game hook, input, menus and widgets, headless
   kit edits, checking a paste).

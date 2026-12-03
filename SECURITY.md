@@ -36,6 +36,8 @@ to local tools on your own PC over loopback (`127.0.0.1`):
   the registry (read-only) and writes only its own config file in `%APPDATA%/stalker2-skill-pack/`.
 - They call external tools you installed yourself: retoc, repak, the Zone Kit editor and cook commandlet, Node,
   dotnet. `npm install` in stalker2-cfg's scripts folder downloads s2cfgtojson from npm; you run that once yourself.
+  `higgs_lines.py` (stalker2-voiceover) imports `native.py` from a Higgs_v3-TTS-ComfyUI checkout you make yourself and
+  loads model weights you downloaded; read that code before running it.
 - Some scripts are run inside the Zone Kit editor's Python (stalker2-blueprints, stalker2-voiceover,
   stalker2-zonekit). They read or change assets of your own mod in the kit.
 - `s2sav.py` (stalker2-saves) reads save files. Its `pack` command writes a new save file, never over an existing
