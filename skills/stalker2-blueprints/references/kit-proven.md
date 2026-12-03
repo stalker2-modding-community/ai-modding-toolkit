@@ -1,7 +1,7 @@
-# Blueprint and kit facts proven while building S2MM
+# Blueprint and kit facts proven while building a mod settings menu
 
-All tested in game or in the kit while building S2MM 1.0.0 (Steam build 26123434, Zone Kit 2.1.0), unless marked. General
-paste tooling: stalker2-blueprints.
+All tested in game or in the kit while building an in-game mod settings menu (Steam build 26123434, Zone Kit 2.1.0),
+unless marked. The paste workflow itself: SKILL.md and paste.md.
 
 ## Contents
 - Paste defaults that vanish
@@ -35,8 +35,8 @@ Other type traps: an EditableTextBox needs `EditableTextBox.SetText` (TextBlock'
 ## Instanced structs and the game save hook
 - A `ModWorldSubsystem` can keep data in the game save: `ShouldSaveData` (true), `OnSaveDataRequested` >
   `SetDataForSave(InstancedStruct)`, and `OnSaveDataLoaded(SaveData)`.
-- Wrap a string in an engine struct that always exists (S2MM uses `DirectoryPath.Path`), so a save still loads after the mod
-  is removed (tested: saves made with S2MM load without it).
+- Wrap a string in an engine struct that always exists (for example `DirectoryPath.Path`), so a save still loads after the
+  mod is removed (tested: saves made with the mod load without it).
 - Paste format, read from a node placed by hand: class `/Script/BlueprintGraph.K2Node_InstancedStruct` with
   `FunctionReference=(MemberParent=<BlueprintInstancedStructLibrary class>,MemberName="MakeInstancedStruct")`, pins
   `execute`, `then`, `Value` (wildcard), `ReturnValue`. The Get form adds `bWantsEnumToExecExpansion=True` and has pins
@@ -56,8 +56,8 @@ Other type traps: an EditableTextBox needs `EditableTextBox.SetText` (TextBlock'
 
 ## Menus and widgets
 - Adding an entry to the Esc menu: the buttons are data (`View/MenuButtonModel/PauseRootButtonData`), not layout, and no
-  Blueprint can reach the game's menu widgets (a widget search returned nothing and made menus lag). S2MM overrides that
-  data asset: an entry after Options with a `GotoViewAction` whose `destination_widget` is a `MenuSubViewBase` page.
+  Blueprint can reach the game's menu widgets (a widget search returned nothing and made menus lag). Overriding that
+  data asset works: an entry after Options with a `GotoViewAction` whose `destination_widget` is a `MenuSubViewBase` page.
   `MenuButtonData` fields are template-only for Python: `export_text()` an entry, edit the text, `import_text()`. This
   override clashes with any other mod that replaces the same asset.
 - A game menu page is sized to its content: a page with a bare Overlay root got height 0. Use a fixed root (SizeBox
