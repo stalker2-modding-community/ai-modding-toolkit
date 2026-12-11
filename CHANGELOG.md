@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- stalker2-zonekit, stalker2-cfg: link to PulledP0rk's Zone-Kit Wiki as outside reading, with how to read it and its
+  limits; credited in CREDITS.md. Nothing from it is copied into the pack.
 - stalker2-voiceover: references/generation.md covers generating voice takes on a local GPU with Higgs Audio v3 (setup,
   reference clips, tagging rules, translations, a spec for a local review site); added `scripts/higgs_lines.py` and
   `scripts/analyze_take.py`.

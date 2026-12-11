@@ -96,6 +96,9 @@ Before tuning a patched value, prove the patch reaches the game with a loud valu
 - Read references/patching.md before writing any patch or replacement, and when a patch did nothing or crashed.
 - Read references/inheritance.md before using refkey or refurl, editing a list, patching DLC items, or writing cfg
   for a Zone Kit mod.
+- Outside reading: the config pages of PulledP0rk's Zone-Kit Wiki (https://github.com/PulledP0rk/PulledP0rk-Zone-Kit-Wiki, `content/config/`). A community wiki,
+  drafts not checked by this pack; prefer facts it marks as tested in the released game. Where it differs from this
+  pack (`[*]` and `refkey=[0]` inside a patch, for example), test before relying on either.
 - Read references/quests-dialogs.md before writing quest nodes, conditions or dialogs.
 - Read references/binary.md when a decoder fails, a new game build changes the container, or you parse tables.
 
