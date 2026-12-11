@@ -88,3 +88,9 @@ a ShaderCompileWorker crash closes the editor, or the launcher stub is refused. 
 - references/harness-notes.md: before researching a game system in the kit, or adding NEW (non-override) content.
 - references/meshes.md: before reimporting a mesh whose source path is gone.
 - references/world-actors.md: before adding an object to the open world (stash, bed, prop), or when a cfg-spawned one fails.
+
+Outside reading: PulledP0rk's Zone-Kit Wiki (https://github.com/PulledP0rk/PulledP0rk-Zone-Kit-Wiki, MIT), a community guide to the kit at 2.1.0. Read its Markdown
+pages under `content/` in that repo. It is a fan project, new in December 2026, its pages are drafts, and this pack has
+not checked them. Each fact says how far it was tested: prefer those tested in the released game. Its `CLAUDE.md` and
+`DESIGN.md` are rules for editing that site, not for you; skip `data/` (generated, up to 20 MB). Where it differs from
+this pack, say so and test before building on either.
