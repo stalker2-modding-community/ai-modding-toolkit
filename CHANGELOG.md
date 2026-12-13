@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- stalker2-blueprints: added optional pre-paste validator `scripts/bp_t3d_guard.py` (symmetry, duplicate `Name=`, `\r\r\n`,
+  spaghetti metrics, UE 5.5 paste traps, UTF-16LE SVG cut-map) and always-on-top WinForms `scripts/bp_paste_dock.ps1`
+  alongside `paste_pages.ps1`; documented in `references/paste-guard-dock.md` and `SECURITY.md`.
 - stalker2-voiceover: references/generation.md covers generating voice takes on a local GPU with Higgs Audio v3 (setup,
   reference clips, tagging rules, translations, a spec for a local review site); added `scripts/higgs_lines.py` and
   `scripts/analyze_take.py`.

@@ -23,7 +23,8 @@ Kit basics and cooking: stalker2-zonekit. Player animation: stalker2-animation.
    call `graph.layout_tree()` before writing, and save it with `write` from `scripts/bp_t3d.py`. `scripts/t3d_lift.py` lifts real
    nodes out of an exported T3D.
 3. A big graph: split it over event graph pages (about 200-800 nodes each) with `Graph.paginate` and hand the pages over
-   with `scripts/paste_pages.ps1`, which shows the user one Copy button per changed page.
+   with `scripts/paste_pages.ps1` (one Copy button per changed page), or optionally use `scripts/bp_t3d_guard.py` and
+   `scripts/bp_paste_dock.ps1` (references/paste-guard-dock.md).
 4. The user clicks into the graph and presses Ctrl+V, then wires only the 1-3 pins that reach outside the block: links to nodes
    not in the paste are dropped. Keep every exec node inside a comment box.
 5. Compile, save, export the graph back (`scripts/export_t3d.py`) and compare node and link counts with what you generated.

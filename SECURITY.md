@@ -44,8 +44,10 @@ to local tools on your own PC over loopback (`127.0.0.1`):
   one, and is untested in game: work on a copy.
 - Scripts that edit a binary file (in stalker2-zonekit: `sdk_renew_state_id.py`, `sdk_code_patch.py`,
   `zen_add_redirect.py` when editing in place) write a `.bak` copy first unless you pass `--no-backup`.
-- `paste_pages.ps1` (stalker2-blueprints) opens a small window with one Copy button per page of Blueprint paste text.
-  It reads those text files and writes to the clipboard, nothing else.
+- `paste_pages.ps1` and `bp_paste_dock.ps1` (stalker2-blueprints) open a small window with Copy buttons for Blueprint paste
+  text files. They read the manifest and text files and write to the clipboard; `bp_paste_dock.ps1` also optionally checks
+  localhost `127.0.0.1:18777` (or `S2_BRIDGE_PORT`) to open the Blueprint in Zone Kit if you already started `editor_bridge.py`.
+  `bp_t3d_guard.py` reads local T3D/manifest files offline and writes no assets.
 - `pak_park.py` (stalker2-paks) moves paks between ~mods and `<game>/_parked_mods/`; it is the only script that moves your mods.
 - Read any script before running it. They are plain Python or JavaScript.
 
