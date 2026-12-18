@@ -16,6 +16,7 @@ tested here).
 - Position and spawning
 - Player
 - Weather and time
+- HDR10 capture and settle
 - Emissions
 - A-Life
 - Quests, variables, markers and the log
@@ -59,6 +60,15 @@ Weather names (EWeather): `Clearly`, `Cloudy`, `Fogy`, `LightRainy`, `Rainy`, `T
 - The clock keeps running after `XSetWeatherTime` (game speed: stalker2-gamedata): repeat the command when the exact hour
   matters.
 - Auto exposure keeps adapting for a few seconds after a time or weather switch (longest at night).
+
+## HDR10 capture and settle
+- Tested on build 26123434: Exclusive Fullscreen with DLSS Frame Generation can crash `StreamlineD3D12RHI.cpp:561` on
+  focus shifts. Use Borderless (`r.FullScreenMode 1`, Frame Generation OFF) with `r.HDR.EnableHDROutput 1`,
+  `r.HDR.Display.OutputDevice 3`, and `r.HDR.Display.ColorGamut 2` for 1000-nit ST-2084 PQ BT.2020 output.
+- Standard Windows screenshot tools do not capture 16-bit PQ PNGs; use a capture tool that supports 16-bit HDR10/PQ output.
+- After launching, switching weather, or making large time jumps (especially into or out of dark hours), allow time for
+  temporal accumulation, Lumen Radiance Cache, and eye adaptation to settle before capturing; exact settle time varies by
+  scene and frame rate.
 
 ## Emissions
 | Command | Status | Notes |

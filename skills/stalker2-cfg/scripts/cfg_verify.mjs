@@ -405,6 +405,14 @@ async function main() {
       }
       if (bad.length) report('ERROR', shown, 0, `does not survive a text round trip in ${bad.length} record(s): ${bad.slice(0, 5).join(', ')}`);
       const where = gameDataRel(f.abs) || { rel: f.rel, dlc: false };
+      if (modTarget(f.abs) === 'zonekit') {
+        const zRootLines = sc.roots.length === roots.length ? sc.roots.map((r) => r.line) : [];
+        roots.forEach((r, i) => {
+          if (r.__internal__.bpatch) {
+            report('ERROR', shown, zRootLines[i] || 0, `top-level {bpatch} (${r.__internal__.rawName}) inside ModGameData/: Zone Kit cook (GSCCookMod) treats ModGameData/ as new-prototype trees requiring SID and fails with EnsureNoEntryChildNotExist; place {bpatch} files under Content/GameLite/GameData/ instead`);
+          }
+        });
+      }
       if (!refurlChecks(shown, where, opts.target || modTarget(f.abs), sc.refs, report)) targetUnknown++;
       if (vdir || ddir) {
         const dir = where.dlc ? ddir : vdir;

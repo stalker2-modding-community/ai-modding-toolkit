@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- stalker2-cfg, stalker2-zonekit, stalker2-testing: `cfg_verify.mjs` flags top-level `{bpatch}` roots placed inside
+  `ModGameData/` (fails Zone Kit cook / `GSCCookMod` with `EnsureNoEntryChildNotExist`); added UE 5.5.4 headless
+  `AssetImportTask` PNG import, `MaterialEditingLibrary` pin names, Custom HLSL shared samplers and
+  `CurveLinearColorAtlas` row-center V formula, and Borderless HDR10 capture / settle notes in `references/commands.md`.
 - stalker2-zonekit, stalker2-cfg: link to PulledP0rk's Zone-Kit Wiki as outside reading, with how to read it and its
   limits; credited in CREDITS.md. Nothing from it is copied into the pack.
 - stalker2-voiceover: references/generation.md covers generating voice takes on a local GPU with Higgs Audio v3 (setup,
