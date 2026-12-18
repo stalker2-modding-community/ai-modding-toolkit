@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- stalker2-blueprints: added UE 5.5.4 T3D, widget, and headless prep notes to `references/kit-proven.md`,
+  `references/runtime-input.md`, and `references/paste.md` (`IsInViewport()` on canvas children, zero-shift
+  `RenderTransform.Translation` placement, `widget_tree`/`root_widget` lookup, 3-arg `add_member_variable`, Windows
+  `newline=""` when writing strings with embedded `\r\n`, defensive `-Sta` for MTA hosts/`pwsh`, Blueprint Function
+  paste rules, `CustomEvent` `NodeGuid` preservation, and creating interface events via Implement Event instead of
+  pasting `K2Node_Event`).
 - stalker2-zonekit, stalker2-cfg: link to PulledP0rk's Zone-Kit Wiki as outside reading, with how to read it and its
   limits; credited in CREDITS.md. Nothing from it is copied into the pack.
 - stalker2-voiceover: references/generation.md covers generating voice takes on a local GPU with Higgs Audio v3 (setup,
