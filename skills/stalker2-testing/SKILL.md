@@ -72,4 +72,5 @@ Read references/command-list.md before guessing a command name or its arguments:
   in a list after the steps get missed.
 - Fixed order of commands and shots (a screenshot does not record which command was active); control first and last.
 - Times always as `hh mm ss`. The clock keeps running after `XSetWeatherTime`: repeat it when the exact hour matters.
+- For HDR10 capture CVars and Lumen/eye-adaptation settle notes, see references/commands.md.
 - Background and risks go above the steps in two or three short lines.
