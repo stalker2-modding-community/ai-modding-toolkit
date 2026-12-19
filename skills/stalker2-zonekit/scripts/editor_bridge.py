@@ -11,14 +11,15 @@ Security controls & limits:
     inherited NTFS ACEs and grants full control to the current user (SYSTEM and
     Administrators keep access; other local users do not). HTTP POST rejects with 403 if the
     token is empty or stale (e.g. after a module reload).
-  - Single-mod write lock: set_mi_params refuses all writes unless start_bridge(mod="<Mod>")
-    or S2_BRIDGE_MOD names the allowed mod root (other mods and /Game/ are refused).
+  - Single-mod write lock: all write actions (set_mi_params, set_mpc_params, set_bp_cdo,
+    duplicate_asset, fill_datatable_csv, create_blueprint_actor, add_bp_variable) refuse writes
+    unless start_bridge(mod="<Mod>") or S2_BRIDGE_MOD names the allowed mod root (other mods
+    and /Game/ are refused).
   - Pre-queue payload & finite-timeout validation (HTTP 400 before queueing) and non-queueing
     single-slot Slate dispatch (HTTP 429 when busy, HTTP 504 on timeout; already-started tasks
     keep running on the main thread until finished).
   - Per-task load/save limits (max_loads <= 50, max_saves <= 10) counted inside the built-in
-    actions (inspect_material_instance, set_mi_params). run_script is NOT limited by these
-    load/save budgets.
+    asset actions. run_script is NOT limited by these load/save budgets.
   - Arbitrary script execution (run_script) stays disabled unless started explicitly with both
     allow_run_script=True and script_root="<local dir>" (no env-var toggle; UNC/network paths
     and scripts outside script_root are refused). Script dir is prepended to sys.path.
@@ -27,7 +28,7 @@ Example inside the Zone Kit Output Log (Python):
     import sys; sys.path.append(r"<skill scripts folder>")
     import editor_bridge
     editor_bridge.start_bridge()                  # read-only + scan_mod
-    editor_bridge.start_bridge(mod="MyMod")       # allow set_mi_params under /MyMod/
+    editor_bridge.start_bridge(mod="MyMod")       # allow built-in write actions under /MyMod/
 """
 import contextlib
 import ctypes
@@ -196,13 +197,36 @@ def _lock_token_acl(path):
         _log('[s2_bridge] failed to restrict ACL on %s: %s' % (path, e), level='warn')
 
 
+_SAFE_PKG_RX = re.compile(r'^/[A-Za-z0-9_]+(?:/[A-Za-z0-9_]+)+(?:\.[A-Za-z0-9_]+)?$')
+_SAFE_IDENT_RX = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
+
+
+def _is_safe_package_path(pkg):
+    return isinstance(pkg, str) and bool(_SAFE_PKG_RX.match(pkg))
+
+
 def _is_allowed_mod_package(pkg, allowed_mod):
-    if not allowed_mod:
+    if not allowed_mod or not _is_safe_package_path(pkg):
         return False
-    parts = [p for p in str(pkg or '').split('/') if p]
-    if len(parts) < 2 or '..' in parts:
-        return False
-    return parts[0].lower() == allowed_mod.lower()
+    return pkg.split('/')[1].lower() == allowed_mod.lower()
+
+
+def _require_allowed_object(obj, label):
+    if not _allowed_mod:
+        return {
+            'status': 'error',
+            'error': 'writes are disabled; restart bridge with start_bridge(mod="<ModName>") or set S2_BRIDGE_MOD',
+        }
+    outer = obj.get_outermost() if hasattr(obj, 'get_outermost') else None
+    outer_name = str(outer.get_name()) if outer is not None and hasattr(outer, 'get_name') else ''
+    if not _is_allowed_mod_package(outer_name, _allowed_mod):
+        return {
+            'status': 'error',
+            'error': 'refusing write to loaded object %s outside allowed mod /%s/ (package: %s)' % (
+                label, _allowed_mod, outer_name or '<unknown>'
+            ),
+        }
+    return None
 
 
 def _action_get_selected(_payload):
@@ -324,6 +348,9 @@ def _action_set_mi_params(payload):
     mi = ue.EditorAssetLibrary.load_asset(asset_path)
     if mi is None:
         return {'status': 'error', 'error': 'asset not found: %s' % asset_path}
+    obj_err = _require_allowed_object(mi, asset_path)
+    if obj_err is not None:
+        return obj_err
     mel = ue.MaterialEditingLibrary
     updated_scalars = {}
     for k, v in (payload.get('scalars') or {}).items():
@@ -400,6 +427,544 @@ def _action_run_script(payload):
     return {'status': 'ok', 'script': script, 'output': buf.getvalue()}
 
 
+def _require_allowed_write(asset_path):
+    if not _allowed_mod:
+        return {
+            'status': 'error',
+            'error': 'writes are disabled; restart bridge with start_bridge(mod="<ModName>") or set S2_BRIDGE_MOD',
+        }
+    if not _is_allowed_mod_package(asset_path, _allowed_mod):
+        return {'status': 'error', 'error': 'refusing write outside allowed mod /%s/: %s' % (_allowed_mod, asset_path)}
+    return None
+
+
+@contextlib.contextmanager
+def _tx(label):
+    ue = _ue()
+    tx_cls = getattr(ue, 'ScopedEditorTransaction', None)
+    if tx_cls is not None:
+        with tx_cls(label):
+            yield
+    else:
+        yield
+
+
+def _safe_prop_json(val):
+    if val is None or isinstance(val, (bool, int, float, str)):
+        return val
+    if hasattr(val, 'r') and hasattr(val, 'g') and hasattr(val, 'b'):
+        return [float(val.r), float(val.g), float(val.b), float(getattr(val, 'a', 1.0))]
+    if hasattr(val, 'x') and hasattr(val, 'y') and hasattr(val, 'z'):
+        return [float(val.x), float(val.y), float(val.z)]
+    if hasattr(val, 'pitch') and hasattr(val, 'yaw') and hasattr(val, 'roll'):
+        return [float(val.pitch), float(val.yaw), float(val.roll)]
+    if hasattr(val, 'get_path_name'):
+        return val.get_path_name()
+    if isinstance(val, (list, tuple)):
+        return [_safe_prop_json(x) for x in val[:50]]
+    return str(val)
+
+
+def _action_inspect_mpc(payload):
+    ue = _ue()
+    asset_path = str(payload.get('asset') or '').strip()
+    if not asset_path.startswith('/'):
+        return {'status': 'error', 'error': 'asset package path must start with /'}
+    if _active_budget is not None:
+        _active_budget.record_load(1)
+    mpc = ue.EditorAssetLibrary.load_asset(asset_path)
+    if mpc is None:
+        return {'status': 'error', 'error': 'asset not found: %s' % asset_path}
+    scalars = [
+        {'name': str(p.get_editor_property('parameter_name')), 'default': float(p.get_editor_property('default_value'))}
+        for p in (mpc.get_editor_property('scalar_parameters') or [])
+    ]
+    vectors = []
+    for p in (mpc.get_editor_property('vector_parameters') or []):
+        c = p.get_editor_property('default_value')
+        vectors.append({'name': str(p.get_editor_property('parameter_name')), 'default': [float(c.r), float(c.g), float(c.b), float(c.a)]})
+    return {'status': 'ok', 'asset': asset_path, 'scalars': scalars, 'vectors': vectors}
+
+
+def _normalize_asset_list(payload):
+    if 'assets' in payload and payload['assets'] is not None:
+        raw = payload['assets']
+        if not isinstance(raw, list):
+            return None, 'assets must be a list of package paths'
+        return raw, None
+    if payload.get('asset') is not None and payload.get('asset') != '':
+        if not isinstance(payload['asset'], str):
+            return None, 'asset must be a package path string'
+        return [payload['asset']], None
+    return None, 'provide asset or assets list'
+
+
+def _action_set_mpc_params(payload):
+    ue = _ue()
+    asset_path = str(payload.get('asset') or '').strip()
+    err = _require_allowed_write(asset_path)
+    if err is not None:
+        return err
+    scalar_req = payload.get('scalars') if payload.get('scalars') is not None else {}
+    vector_req = payload.get('vectors') if payload.get('vectors') is not None else {}
+    if not isinstance(scalar_req, dict) or not isinstance(vector_req, dict):
+        return {'status': 'error', 'error': 'scalars and vectors must be JSON objects'}
+    parsed_scalars = {}
+    for k, v in scalar_req.items():
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)):
+            return {'status': 'error', 'error': 'scalar %r must be a finite number' % (k,)}
+        parsed_scalars[str(k)] = float(v)
+    parsed_vectors = {}
+    for k, rgba in vector_req.items():
+        if not isinstance(rgba, (list, tuple)) or len(rgba) != 4:
+            return {'status': 'error', 'error': 'vector %r must be a 4-element RGBA list' % (k,)}
+        vals = []
+        for x in rgba:
+            if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(float(x)):
+                return {'status': 'error', 'error': 'vector %r contains a non-finite or non-numeric element' % (k,)}
+            vals.append(float(x))
+        parsed_vectors[str(k)] = vals
+    if _active_budget is not None:
+        _active_budget.record_load(1)
+    mpc = ue.EditorAssetLibrary.load_asset(asset_path)
+    if mpc is None:
+        return {'status': 'error', 'error': 'asset not found: %s' % asset_path}
+    obj_err = _require_allowed_object(mpc, asset_path)
+    if obj_err is not None:
+        return obj_err
+    params = list(mpc.get_editor_property('scalar_parameters') or [])
+    vparams = list(mpc.get_editor_property('vector_parameters') or [])
+    known_scalars = {str(p.get_editor_property('parameter_name')) for p in params}
+    known_vectors = {str(p.get_editor_property('parameter_name')) for p in vparams}
+    unknown_scalars = sorted(set(parsed_scalars) - known_scalars)
+    unknown_vectors = sorted(set(parsed_vectors) - known_vectors)
+    if unknown_scalars or unknown_vectors:
+        return {
+            'status': 'error',
+            'error': 'unknown MPC parameter(s): scalars=%s vectors=%s' % (unknown_scalars, unknown_vectors),
+            'unknown_scalars': unknown_scalars,
+            'unknown_vectors': unknown_vectors,
+        }
+    updated_scalars, updated_vectors = {}, {}
+    with _tx('S2 Bridge: Set MPC Params'):
+        if parsed_scalars:
+            for p in params:
+                pname = str(p.get_editor_property('parameter_name'))
+                if pname in parsed_scalars:
+                    p.set_editor_property('default_value', parsed_scalars[pname])
+                    updated_scalars[pname] = float(p.get_editor_property('default_value'))
+            mpc.set_editor_property('scalar_parameters', params)
+        if parsed_vectors:
+            for p in vparams:
+                pname = str(p.get_editor_property('parameter_name'))
+                if pname in parsed_vectors:
+                    r, g, b, a = parsed_vectors[pname]
+                    p.set_editor_property('default_value', ue.LinearColor(r, g, b, a))
+                    c = p.get_editor_property('default_value')
+                    updated_vectors[pname] = [float(c.r), float(c.g), float(c.b), float(c.a)]
+            mpc.set_editor_property('vector_parameters', vparams)
+    saved = False
+    if payload.get('save'):
+        if _active_budget is not None:
+            _active_budget.record_save(1)
+        saved = bool(ue.EditorAssetLibrary.save_loaded_asset(mpc))
+    return {'status': 'ok', 'asset': asset_path, 'scalars': updated_scalars, 'vectors': updated_vectors, 'saved': saved}
+
+
+def _action_inspect_bp_cdo(payload):
+    ue = _ue()
+    asset_path = str(payload.get('asset') or '').strip()
+    if not asset_path.startswith('/'):
+        return {'status': 'error', 'error': 'asset package path must start with /'}
+    if _active_budget is not None:
+        _active_budget.record_load(1)
+    bp = ue.EditorAssetLibrary.load_asset(asset_path)
+    if bp is None:
+        return {'status': 'error', 'error': 'asset not found: %s' % asset_path}
+    gen_cls = bp.generated_class() if hasattr(bp, 'generated_class') else None
+    if gen_cls is None:
+        return {'status': 'error', 'error': 'asset has no generated_class(): %s' % asset_path}
+    cdo = ue.get_default_object(gen_cls)
+    props = {}
+    req_props = payload.get('properties') or []
+    if req_props:
+        for pname in req_props:
+            try:
+                props[str(pname)] = _safe_prop_json(cdo.get_editor_property(str(pname)))
+            except Exception as e:
+                props[str(pname)] = '<error: %s>' % e
+    else:
+        for name in sorted(dir(cdo)):
+            if name.startswith('_') or callable(getattr(cdo, name, None)):
+                continue
+            if len(props) >= 40:
+                break
+            try:
+                props[name] = _safe_prop_json(cdo.get_editor_property(name))
+            except Exception:
+                pass
+    return {'status': 'ok', 'asset': asset_path, 'class': gen_cls.get_name(), 'properties': props}
+
+
+def _action_set_bp_cdo(payload):
+    ue = _ue()
+    asset_path = str(payload.get('asset') or '').strip()
+    err = _require_allowed_write(asset_path)
+    if err is not None:
+        return err
+    patch = payload.get('properties') or {}
+    if not isinstance(patch, dict) or not patch:
+        return {'status': 'error', 'error': 'non-empty properties object is required'}
+    if _active_budget is not None:
+        _active_budget.record_load(1)
+    bp = ue.EditorAssetLibrary.load_asset(asset_path)
+    if bp is None:
+        return {'status': 'error', 'error': 'asset not found: %s' % asset_path}
+    obj_err = _require_allowed_object(bp, asset_path)
+    if obj_err is not None:
+        return obj_err
+    gen_cls = bp.generated_class() if hasattr(bp, 'generated_class') else None
+    if gen_cls is None:
+        return {'status': 'error', 'error': 'asset has no generated_class(): %s' % asset_path}
+    cdo = ue.get_default_object(gen_cls)
+    prev_vals = {}
+    unknown = []
+    for k in patch:
+        ks = str(k)
+        try:
+            prev_vals[ks] = cdo.get_editor_property(ks)
+        except Exception:
+            unknown.append(ks)
+    if unknown:
+        return {'status': 'error', 'error': 'unknown CDO property(s): %s' % ', '.join(sorted(unknown)), 'unknown_properties': sorted(unknown)}
+    updated = {}
+    applied_keys = []
+    try:
+        with _tx('S2 Bridge: Set Blueprint CDO'):
+            for k, v in patch.items():
+                ks = str(k)
+                cdo.set_editor_property(ks, v)
+                applied_keys.append(ks)
+                updated[ks] = _safe_prop_json(cdo.get_editor_property(ks))
+    except Exception as exc:
+        # ScopedEditorTransaction does not roll back on Python exceptions; restore prior values best-effort.
+        for rk in reversed(applied_keys):
+            try:
+                cdo.set_editor_property(rk, prev_vals[rk])
+            except Exception:
+                pass
+        return {'status': 'error', 'error': 'failed setting CDO property: %s' % exc}
+    saved = False
+    if payload.get('save'):
+        if _active_budget is not None:
+            _active_budget.record_save(1)
+        saved = bool(ue.EditorAssetLibrary.save_loaded_asset(bp))
+    return {'status': 'ok', 'asset': asset_path, 'updated': updated, 'saved': saved}
+
+
+def _action_get_dirty_packages(_payload):
+    ue = _ue()
+    pkgs = ue.EditorLoadingAndSavingUtils.get_dirty_content_packages() or []
+    names = sorted(p.get_name() for p in pkgs if hasattr(p, 'get_name'))
+    return {'status': 'ok', 'count': len(names), 'packages': names}
+
+
+def _action_find_referencers(payload):
+    ue = _ue()
+    asset_path = str(payload.get('asset') or '').strip()
+    if not asset_path.startswith('/'):
+        return {'status': 'error', 'error': 'asset package path must start with /'}
+    reg = ue.AssetRegistryHelpers.get_asset_registry()
+    hard_opts = ue.AssetRegistryDependencyOptions(
+        include_soft_package_references=False,
+        include_hard_package_references=True,
+        include_searchable_names=False,
+        include_soft_management_references=False,
+        include_hard_management_references=False,
+    )
+    soft_opts = ue.AssetRegistryDependencyOptions(
+        include_soft_package_references=True,
+        include_hard_package_references=False,
+        include_searchable_names=False,
+        include_soft_management_references=False,
+        include_hard_management_references=False,
+    )
+    limit = min(max(1, int(payload.get('limit', 100))), 500)
+    hard = sorted(str(r) for r in (reg.get_referencers(asset_path, hard_opts) or []))
+    soft = sorted(str(r) for r in (reg.get_referencers(asset_path, soft_opts) or []))
+    return {
+        'status': 'ok',
+        'asset': asset_path,
+        'hard_count': len(hard),
+        'soft_count': len(soft),
+        'hard_referencers': hard[:limit],
+        'soft_referencers': soft[:limit],
+    }
+
+
+def _action_open_asset_editor(payload):
+    ue = _ue()
+    raw, list_err = _normalize_asset_list(payload)
+    if list_err is not None:
+        return {'status': 'error', 'error': list_err}
+    loaded, missing = [], []
+    for p in raw[:10]:
+        if _active_budget is not None:
+            _active_budget.record_load(1)
+        obj = ue.EditorAssetLibrary.load_asset(str(p).strip())
+        if obj is not None:
+            loaded.append(obj)
+        else:
+            missing.append(str(p))
+    if loaded:
+        aes = ue.get_editor_subsystem(ue.AssetEditorSubsystem)
+        aes.open_editor_for_assets(loaded)
+    return {'status': 'ok' if loaded else 'error', 'opened': [o.get_path_name() for o in loaded], 'missing': missing}
+
+
+def _action_sync_content_browser(payload):
+    ue = _ue()
+    raw, list_err = _normalize_asset_list(payload)
+    if list_err is not None:
+        return {'status': 'error', 'error': list_err}
+    paths = [str(p).strip() for p in raw[:50] if isinstance(p, str) and str(p).strip()]
+    if not paths:
+        return {'status': 'error', 'error': 'provide asset or assets list'}
+    ue.EditorAssetLibrary.sync_browser_to_objects(paths)
+    return {'status': 'ok', 'synced': paths}
+
+
+def _action_duplicate_asset(payload):
+    ue = _ue()
+    src = str(payload.get('source') or '').strip()
+    dst = str(payload.get('dest') or '').strip()
+    if not _is_safe_package_path(src):
+        return {'status': 'error', 'error': 'invalid source package path: %s' % src}
+    err = _require_allowed_write(dst)
+    if err is not None:
+        return err
+    dst_pkg = dst.split('.', 1)[0]
+    if ue.EditorAssetLibrary.does_asset_exist(dst_pkg):
+        return {'status': 'error', 'error': 'destination asset already exists: %s' % dst_pkg}
+    if _active_budget is not None:
+        _active_budget.record_load(1)
+    with _tx('S2 Bridge: Duplicate Asset'):
+        dup = ue.EditorAssetLibrary.duplicate_asset(src, dst)
+    if dup is None:
+        return {'status': 'error', 'error': 'duplicate_asset failed: %s -> %s' % (src, dst)}
+    obj_err = _require_allowed_object(dup, dst)
+    if obj_err is not None:
+        return obj_err
+    saved = False
+    if payload.get('save', False):
+        if _active_budget is not None:
+            _active_budget.record_save(1)
+        saved = bool(ue.EditorAssetLibrary.save_loaded_asset(dup))
+    return {'status': 'ok', 'source': src, 'dest': dup.get_path_name(), 'saved': saved}
+
+
+def _action_fill_datatable_csv(payload):
+    ue = _ue()
+    asset_path = str(payload.get('asset') or '').strip()
+    err = _require_allowed_write(asset_path)
+    if err is not None:
+        return err
+    csv_text = payload.get('csv')
+    if not isinstance(csv_text, str) or not csv_text.strip():
+        return {'status': 'error', 'error': 'non-empty csv string is required'}
+    if _active_budget is not None:
+        _active_budget.record_load(1)
+    dt = ue.EditorAssetLibrary.load_asset(asset_path)
+    if dt is None:
+        return {'status': 'error', 'error': 'asset not found: %s' % asset_path}
+    obj_err = _require_allowed_object(dt, asset_path)
+    if obj_err is not None:
+        return obj_err
+    dtfl = ue.DataTableFunctionLibrary
+    with _tx('S2 Bridge: Fill DataTable CSV'):
+        ok = bool(dtfl.fill_data_table_from_csv_string(dt, csv_text))
+    rows = [str(r) for r in (dtfl.get_data_table_row_names(dt) or [])]
+    saved = False
+    if ok and payload.get('save'):
+        if _active_budget is not None:
+            _active_budget.record_save(1)
+        saved = bool(ue.EditorAssetLibrary.save_loaded_asset(dt))
+    return {'status': 'ok' if ok else 'error', 'asset': asset_path, 'filled': ok, 'row_count': len(rows), 'rows': rows[:100], 'saved': saved}
+
+
+def _action_create_blueprint_actor(payload):
+    ue = _ue()
+    pkg_path = str(payload.get('package_path') or '').strip().rstrip('/')
+    asset_name = str(payload.get('asset_name') or '').strip()
+    if not asset_name or not _SAFE_IDENT_RX.match(asset_name):
+        return {'status': 'error', 'error': 'asset_name must match [A-Za-z_][A-Za-z0-9_]*'}
+    target_pkg = '%s/%s' % (pkg_path, asset_name)
+    err = _require_allowed_write(target_pkg)
+    if err is not None:
+        return err
+    if ue.EditorAssetLibrary.does_asset_exist(target_pkg):
+        return {'status': 'error', 'error': 'asset already exists: %s' % target_pkg}
+    parent_spec = str(payload.get('parent_class') or 'Actor').strip()
+    parent_cls = getattr(ue, parent_spec, None)
+    if parent_cls is None and parent_spec.startswith('/'):
+        if not _is_safe_package_path(parent_spec):
+            return {'status': 'error', 'error': 'invalid parent_class path: %s' % parent_spec}
+        if _active_budget is not None:
+            _active_budget.record_load(1)
+        if hasattr(ue, 'load_class'):
+            try:
+                parent_cls = ue.load_class(None, parent_spec)
+            except Exception:
+                parent_cls = None
+        if parent_cls is None and hasattr(ue.EditorAssetLibrary, 'load_blueprint_class'):
+            try:
+                parent_cls = ue.EditorAssetLibrary.load_blueprint_class(parent_spec)
+            except Exception:
+                parent_cls = None
+    if parent_cls is None:
+        return {'status': 'error', 'error': 'unable to resolve parent_class: %s' % parent_spec}
+    factory = ue.BlueprintFactory()
+    factory.set_editor_property('parent_class', parent_cls)
+    at = ue.AssetToolsHelpers.get_asset_tools()
+    with _tx('S2 Bridge: Create Blueprint Actor'):
+        bp = at.create_asset(asset_name, pkg_path, ue.Blueprint, factory)
+    if bp is None:
+        return {'status': 'error', 'error': 'create_asset failed for %s' % target_pkg}
+    obj_err = _require_allowed_object(bp, target_pkg)
+    if obj_err is not None:
+        return obj_err
+    bel = getattr(ue, 'BlueprintEditorLibrary', None)
+    if payload.get('compile', True) and bel and hasattr(bel, 'compile_blueprint'):
+        bel.compile_blueprint(bp)
+    saved = False
+    if payload.get('save', False):
+        if _active_budget is not None:
+            _active_budget.record_save(1)
+        saved = bool(ue.EditorAssetLibrary.save_loaded_asset(bp))
+    return {'status': 'ok', 'asset': bp.get_path_name(), 'parent_class': parent_spec, 'saved': saved}
+
+
+def _build_pin_type(ue, type_spec, container='none'):
+    spec = str(type_spec or '').strip()
+    low = spec.lower()
+    bel = ue.BlueprintEditorLibrary
+    # In UE 5.5, EdGraphPinType fields are not exposed to Python set_editor_property, and
+    # get_basic_type_by_name('float') / ('double') silently fall back to int; pass 'real' (double).
+    scalar_map = {
+        'bool': 'bool',
+        'byte': 'byte',
+        'int': 'int',
+        'int32': 'int',
+        'int64': 'int64',
+        'float': 'real',
+        'double': 'real',
+        'real': 'real',
+        'string': 'string',
+        'name': 'name',
+        'text': 'text',
+    }
+    if low in scalar_map:
+        pin = bel.get_basic_type_by_name(scalar_map[low])
+    elif low in ('vector', 'rotator', 'linear_color', 'transform'):
+        struct_name = {'vector': 'Vector', 'rotator': 'Rotator', 'linear_color': 'LinearColor', 'transform': 'Transform'}[low]
+        if _active_budget is not None:
+            _active_budget.record_load(1)
+        struct_obj = ue.load_object(None, '/Script/CoreUObject.%s' % struct_name) if hasattr(ue, 'load_object') else None
+        if struct_obj is None:
+            raise ValueError('unable to load struct type: /Script/CoreUObject.%s' % struct_name)
+        pin = bel.get_struct_type(struct_obj)
+    elif ':' in spec:
+        kind, obj_path = spec.split(':', 1)
+        kind_low = kind.strip().lower()
+        obj_path = obj_path.strip()
+        if not _is_safe_package_path(obj_path):
+            raise ValueError('invalid pin sub-category object path: %s' % obj_path)
+        if _active_budget is not None:
+            _active_budget.record_load(1)
+        if kind_low in ('object', 'class'):
+            target_obj = ue.load_class(None, obj_path) if hasattr(ue, 'load_class') else None
+            if target_obj is None and hasattr(ue, 'load_object'):
+                target_obj = ue.load_object(None, obj_path)
+            if target_obj is None:
+                raise ValueError('unable to load class: %s' % obj_path)
+            pin = bel.get_object_reference_type(target_obj) if kind_low == 'object' else bel.get_class_reference_type(target_obj)
+        elif kind_low == 'struct':
+            target_obj = ue.load_object(None, obj_path) if hasattr(ue, 'load_object') else None
+            if target_obj is None:
+                raise ValueError('unable to load struct: %s' % obj_path)
+            pin = bel.get_struct_type(target_obj)
+        else:
+            raise ValueError('unsupported pin category prefix: %r (use object:, class:, or struct:)' % (kind_low,))
+    else:
+        raise ValueError('unsupported variable type: %r' % (type_spec,))
+
+    cont = str(container or 'none').strip().lower()
+    if cont == 'none':
+        return pin
+    if cont == 'array':
+        return bel.get_array_type(pin)
+    if cont == 'set':
+        return bel.get_set_type(pin)
+    raise ValueError('unsupported container type: %r (use none, array, or set)' % (container,))
+
+
+def _action_add_bp_variable(payload):
+    ue = _ue()
+    asset_path = str(payload.get('asset') or '').strip()
+    err = _require_allowed_write(asset_path)
+    if err is not None:
+        return err
+    var_name = str(payload.get('name') or '').strip()
+    var_type = str(payload.get('type') or '').strip()
+    if not var_name or not var_type:
+        return {'status': 'error', 'error': 'both name and type are required'}
+    if not _SAFE_IDENT_RX.match(var_name):
+        return {'status': 'error', 'error': 'name must match [A-Za-z_][A-Za-z0-9_]*'}
+    do_compile = bool(payload.get('compile', True))
+    if 'default' in payload and not do_compile:
+        return {'status': 'error', 'error': 'compile=True is required when setting default on a newly added variable'}
+    if _active_budget is not None:
+        _active_budget.record_load(1)
+    bp = ue.EditorAssetLibrary.load_asset(asset_path)
+    if bp is None:
+        return {'status': 'error', 'error': 'asset not found: %s' % asset_path}
+    obj_err = _require_allowed_object(bp, asset_path)
+    if obj_err is not None:
+        return obj_err
+
+    # Check existing compiled CDO property (avoids dir(cdo) snake_case/method false positives;
+    # note: uncompiled variables added with compile=False earlier in the session are not on the CDO yet).
+    gen_cls = bp.generated_class() if hasattr(bp, 'generated_class') else None
+    if gen_cls is not None:
+        cdo = ue.get_default_object(gen_cls)
+        if cdo is not None:
+            try:
+                cdo.get_editor_property(var_name)
+                return {'status': 'error', 'error': 'property already exists on %s CDO: %s' % (asset_path, var_name)}
+            except Exception:
+                pass
+
+    pin_type = _build_pin_type(ue, var_type, container=str(payload.get('container') or 'none'))
+    bel = ue.BlueprintEditorLibrary
+    with _tx('S2 Bridge: Add Blueprint Variable'):
+        added = bool(bel.add_member_variable(bp, var_name, pin_type))
+        if added and do_compile and hasattr(bel, 'compile_blueprint'):
+            bel.compile_blueprint(bp)
+        default_applied = None
+        if added and 'default' in payload and hasattr(bp, 'generated_class'):
+            gen_cls = bp.generated_class()
+            if gen_cls is not None:
+                cdo = ue.get_default_object(gen_cls)
+                cdo.set_editor_property(var_name, payload['default'])
+                default_applied = _safe_prop_json(cdo.get_editor_property(var_name))
+    saved = False
+    if added and payload.get('save'):
+        if _active_budget is not None:
+            _active_budget.record_save(1)
+        saved = bool(ue.EditorAssetLibrary.save_loaded_asset(bp))
+    return {'status': 'ok' if added else 'error', 'asset': asset_path, 'name': var_name, 'type': var_type, 'added': added, 'default': default_applied, 'saved': saved}
+
+
 ACTIONS = {
     'get_selected': _action_get_selected,
     'scan_mod': _action_scan_mod,
@@ -407,6 +972,18 @@ ACTIONS = {
     'audit_cross_mod_refs': _action_audit_cross_mod,
     'inspect_material_instance': _action_inspect_mi,
     'set_mi_params': _action_set_mi_params,
+    'inspect_mpc': _action_inspect_mpc,
+    'set_mpc_params': _action_set_mpc_params,
+    'inspect_bp_cdo': _action_inspect_bp_cdo,
+    'set_bp_cdo': _action_set_bp_cdo,
+    'get_dirty_packages': _action_get_dirty_packages,
+    'find_referencers': _action_find_referencers,
+    'open_asset_editor': _action_open_asset_editor,
+    'sync_content_browser': _action_sync_content_browser,
+    'duplicate_asset': _action_duplicate_asset,
+    'fill_datatable_csv': _action_fill_datatable_csv,
+    'create_blueprint_actor': _action_create_blueprint_actor,
+    'add_bp_variable': _action_add_bp_variable,
     'run_script': _action_run_script,
 }
 

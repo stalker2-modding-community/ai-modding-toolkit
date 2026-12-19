@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- stalker2-zonekit: expanded opt-in `scripts/editor_bridge.py` with 12 generic single-mod-locked UE 5.5 actions (MPC,
+  Blueprint CDO/create/add_bp_variable with case-insensitive duplicate guard, DataTable CSV, duplicate_asset, dirty
+  packages, referencers, open/sync GUI) and added zero-dependency stdio MCP client `scripts/editor_bridge_mcp.mjs`
+  (loopback-only, `run_script` blocked); documented in `references/live-bridge.md` and `SECURITY.md`.
 - stalker2-zonekit, stalker2-cfg: link to PulledP0rk's Zone-Kit Wiki as outside reading, with how to read it and its
   limits; credited in CREDITS.md. Nothing from it is copied into the pack.
 - stalker2-voiceover: references/generation.md covers generating voice takes on a local GPU with Higgs Audio v3 (setup,
