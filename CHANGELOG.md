@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- stalker2-zonekit: expanded opt-in `scripts/editor_bridge.py` with 12 generic single-mod-locked UE 5.5 actions (MPC,
+  Blueprint CDO/create/add_bp_variable with case-insensitive duplicate guard, DataTable CSV, duplicate_asset, dirty
+  packages, referencers, open/sync GUI) and added zero-dependency stdio MCP client `scripts/editor_bridge_mcp.mjs`
+  (loopback-only, `run_script` blocked); documented in `references/live-bridge.md` and `SECURITY.md`.
 - stalker2-blueprints: added UE 5.5.4 T3D, widget, and headless prep notes to `references/kit-proven.md`,
   `references/runtime-input.md`, and `references/paste.md` (`IsInViewport()` on canvas children, zero-shift
   `RenderTransform.Translation` placement, `widget_tree`/`root_widget` lookup, 3-arg `add_member_variable`, Windows
