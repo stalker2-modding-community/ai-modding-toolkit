@@ -16,7 +16,9 @@ Adapted from the Stalker 2 modding harness by Noah Semus (github.com/noahsemus/s
   `CustomProperties Pin (...)` line per pin, links as `LinkedTo=(NodeName PinId,)`, `End Object`. Proven for blocks of
   20-200 nodes, in event graphs and anim graphs.
 - Read what the user copied with PowerShell `Get-Clipboard -Raw`. Put your block on the clipboard with
-  `Set-Clipboard -Value (Get-Content <file> -Raw)`.
+  `Set-Clipboard -Value (Get-Content <file> -Raw)`. When writing strings that already contain `\r\n` on Windows, use
+  `open(path, "w", encoding="utf-8", newline="")`: Python `Path.write_text()` turns embedded `\r\n` into `\r\r\n`,
+  breaking UE clipboard paste (`bp_t3d.py` writes `"\n".join(lines)` with `newline="\r\n"` instead).
 - `scripts/bp_graph.py` builds on `scripts/bp_t3d.py` (pin and type strings, fresh 32-hex GUIDs): `Node(graph, class, name,
   x, y, comment, body)`, `node.pin(name, category, ...)`, `graph.link(a, b)` (written on both ends), `graph.box(...)`,
   `graph.text()` returns the lines for `write`.
@@ -48,8 +50,10 @@ Deleting a 3,700-node graph crashed the editor every second time in a session. K
   `{"<page>": {"file": "<page>.txt", "nodes": <count>, "digest": "<digest>"}}`. The digest ignores node names, pin ids,
   GUIDs, positions and box sizes, so a build marks only pages whose content really changed.
 - `scripts/paste_pages.ps1 -Dir <dir>` opens a small always-on-top window for the user with one Copy button per CHANGED
-  page (compared with `pasted.json` in the same folder; `-All` marks every page). Start it yourself:
-  `Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','scripts/paste_pages.ps1','-Dir','<dir>'`.
+  page (compared with `pasted.json` in the same folder; `-All` marks every page). Start it yourself with a defensive
+  `-Sta` when invoked from an MTA host/runspace (or `pwsh`) so WinForms clipboard calls stay in STA (Windows PowerShell
+  5.1 defaults to STA):
+  `Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-Sta','-File','scripts/paste_pages.ps1','-Dir','<dir>'`.
   After the user says done and you have checked the paste, copy `pages.json` over `pasted.json`.
 - Pages are made once by hand: My Blueprint > Graphs > +, named as the page. Python cannot add event graph pages.
 - For each changed page the user opens that graph tab, clicks inside, Ctrl+A, Delete, Ctrl+V. The main page (the calls)
@@ -100,8 +104,12 @@ Generator rules that keep it readable:
 - **A pure cast** (`K2Node_DynamicCast`, `bIsPureCast=True`) comes in as an exec cast: wire its exec pins.
 - **Same-graph custom events**: do not call a custom event of the same graph from pasted text. The paste asks to "Fix Self
   Context Function References" and the compile fails ("In use pin no longer exists"). Drive the follow-up from the tick (a
-  flag or a timestamp checked each tick). (`paginate` calls custom events on other pages, and the page holding the calls
-  is pasted last.)
+  flag or a timestamp checked each tick), or move cohesive synchronous logic into a **Blueprint Function** (`My Blueprint >
+  Functions > +`, called via `K2Node_CallFunction` with `bSelfContext=True`, which compiles cleanly without the same-graph
+  `CustomEvent` bug; functions cannot hold latent nodes or events, and a function-body paste must never include a duplicate
+  `K2Node_FunctionEntry`). (`paginate` calls custom events on other pages, and the page holding the calls is pasted last.)
+- **Preserving external caller bindings**: when replacing a graph section containing `K2Node_CustomEvent` nodes called by
+  other Blueprints, keep their original `NodeGuid` values from the exported live T3D so external callers stay bound.
 
 ## What a paste drops without an error
 The graph still compiles in every case below.
@@ -130,6 +138,11 @@ The graph still compiles in every case below.
   `AsInteractable Item Container`, `AsDead Body`. A misspelled pin drops its links.
 - **A pasted `0.0` on a function pin whose native default is not zero** comes back as the default (for example
   `Montage_SetPlayRate.NewPlayRate` = 1.0): feed such values from a node output.
+- **Blueprint Interface `K2Node_Event` dead-stub trap**: pasting `K2Node_Event` (`bOverrideFunction=True`) for Blueprint
+  Interfaces (`BPI_*`) can compile with 0 errors into an empty Ubergraph stub (seen as a 36-byte
+  `EX_ComputedJump -> EX_Return` body) that never runs. Create interface events via the editor's **Implement Event**
+  action instead of pasting `K2Node_Event`, and verify the event fires in game (or inspect `ScriptBytecodeSize` on
+  `ExecuteUbergraph_<BP>` in `UAssetGUI`).
 
 ## Checking the paste
 - **An asset export also contains the nodes deleted in this editor session**: the undo buffer keeps them and a garbage

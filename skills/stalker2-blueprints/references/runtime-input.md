@@ -99,3 +99,8 @@ other mods, and NewContent Blueprints keep their references to other NewContent 
   `GetPathName` contains `<Parent>.WidgetTree.<Child>` (once, on an edge).
 - `PC` is the player CHARACTER: `IsInputKeyDown`, `CreateWidget`'s Owning Player, input modes and `bShowMouseCursor` need
   `GetPlayerController(0)` (PlayerController), not a `PC` reference.
+- `IsInViewport()` returns `False` for child widgets added via `AddChildToCanvas()`. Check `IsValid(GetParent())`
+  instead to avoid leaking duplicate stacked widgets on timers.
+- Placing a child outside the bounds of a `CanvasPanel` inside a vertically centered `Overlay` stretches the parent
+  `Overlay` and shifts the layout. Keep the `CanvasPanelSlot` inside the parent bounds and offset visual and hit-test
+  placement via the child widget CDO's `RenderTransform.Translation`.

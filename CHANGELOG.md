@@ -5,6 +5,16 @@
   Blueprint CDO/create/add_bp_variable with case-insensitive duplicate guard, DataTable CSV, duplicate_asset, dirty
   packages, referencers, open/sync GUI) and added zero-dependency stdio MCP client `scripts/editor_bridge_mcp.mjs`
   (loopback-only, `run_script` blocked); documented in `references/live-bridge.md` and `SECURITY.md`.
+- stalker2-blueprints: added UE 5.5.4 T3D, widget, and headless prep notes to `references/kit-proven.md`,
+  `references/runtime-input.md`, and `references/paste.md` (`IsInViewport()` on canvas children, zero-shift
+  `RenderTransform.Translation` placement, `widget_tree`/`root_widget` lookup, 3-arg `add_member_variable`, Windows
+  `newline=""` when writing strings with embedded `\r\n`, defensive `-Sta` for MTA hosts/`pwsh`, Blueprint Function
+  paste rules, `CustomEvent` `NodeGuid` preservation, and creating interface events via Implement Event instead of
+  pasting `K2Node_Event`).
+- stalker2-cfg, stalker2-zonekit, stalker2-testing: `cfg_verify.mjs` flags top-level `{bpatch}` roots placed inside
+  `ModGameData/` (fails Zone Kit cook / `GSCCookMod` with `EnsureNoEntryChildNotExist`); added UE 5.5.4 headless
+  `AssetImportTask` PNG import, `MaterialEditingLibrary` pin names, Custom HLSL shared samplers and
+  `CurveLinearColorAtlas` row-center V formula, and Borderless HDR10 capture / settle notes in `references/commands.md`.
 - stalker2-zonekit, stalker2-cfg: link to PulledP0rk's Zone-Kit Wiki as outside reading, with how to read it and its
   limits; credited in CREDITS.md. Nothing from it is copied into the pack.
 - stalker2-voiceover: references/generation.md covers generating voice takes on a local GPU with Higgs Audio v3 (setup,
