@@ -67,8 +67,9 @@ Other type traps: an EditableTextBox needs `EditableTextBox.SetText` (TextBlock'
   .uasset too, so a byte grep for it finds nothing.
 
 ## Editing assets without a paste
-- A designer widget is reachable headless as
-  `unreal.find_object(None, '/<Mod>/UI/WBP_X.WBP_X:WidgetTree.<WidgetName>')`: set properties, compile, save.
+- `bp.get_editor_property("widget_tree")` and `wt.get_editor_property("root_widget")` fail in UE 5.5 Python. A designer
+  widget is reachable headless via `unreal.find_object(None, '/<Mod>/UI/WBP_X.WBP_X:WidgetTree.<WidgetName>')` (or
+  `wt = unreal.find_object(bp, "WidgetTree")`): set properties, compile, save (EventGraphs stay intact).
 - A graph's literal string sits twice in the saved .uasset (pin default and compiled copy). Swapping it for text of the SAME
   byte length, then headless load, compile and save, works. Different lengths break the file: paste instead. Back up first.
 - A change with no added or removed asset re-packs without the GUI: `RunUAT GSCCookMod -PluginPath=<mod uplugin>
@@ -77,8 +78,10 @@ Other type traps: an EditableTextBox needs `EditableTextBox.SetText` (TextBlock'
   the per-cook Wwise anchor should differ.
 
 ## Headless kit runs
-- `BlueprintEditorLibrary.add_member_variable` does not refuse an existing name: it adds `Name_0`. Read the variable list
-  from a T3D export first.
+- `BlueprintEditorLibrary.add_member_variable(bp, name, pin_type)` takes 3 arguments in UE 5.5 (no default-value 4th
+  arg) and does not refuse an existing name (it adds `Name_0`). Read the variable list from a T3D export first; after
+  adding, call `compile_blueprint(bp)`, set defaults on `unreal.get_default_object(bp.generated_class())`, save, and
+  export fresh T3D for the real `VarGuid`.
 - Python cannot add an implemented interface (`implemented_interfaces` is not settable). Duplicate an asset that already
   implements it, or add it in Class Settings. `remove_graph` and `remove_unused_variables` exist, but removing the event
   graph leaves the Blueprint with none to paste into.
