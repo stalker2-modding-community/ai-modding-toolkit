@@ -102,6 +102,11 @@ editor Python can set instance values directly instead):
 ## Compile errors
 - Common: `Arithmetic between types float4 and float3`. A Material Parameter Collection vector is RGBA (float4); a
   VectorParameter's main pin is RGB. Put a Component Mask (R G B) between them.
+- Shared samplers inside Custom HLSL: use `Material.Wrap_WorldGroupSettings` /
+  `Material.Clamp_WorldGroupSettings` (or `View.MaterialTextureBilinearWrapedSampler` / `...ClampedSampler`).
+  `View.Wrap_WorldGroupSettings` does not exist; stub only confirmed engine names in offline FXC checks so errors are not hidden.
+- `CurveLinearColorAtlas` row sampling in Custom HLSL: sample row `r` at its texel center `V = (r + 0.5) / height`
+  (for row 0, `0.5 / height`); `V = 0.5` samples the middle of the atlas rather than row 0.
 - Errors show in the editor's Stats panel and as a red ERROR! banner on the node.
 
 ## What a material edit recompiles

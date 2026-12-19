@@ -5,6 +5,7 @@
 - A kit mod without the GUI
 - A GSC asset into a mod without the GUI
 - Material graphs
+- Headless texture import (UE 5.5.4)
 - Material instances
 - Blueprint class defaults
 - What it cannot do
@@ -61,6 +62,17 @@ On a material in the mod (a GSC material copied in as above included), these ran
 - A master material that uses Material Attributes cannot be walked from kit Python: its `MaterialProperty` enum has no
   WorldPositionOffset or MaterialAttributes entry. Only a graph copy from the GUI shows that wiring.
 - `recompile_material` runs on mod materials. An earlier report of it crashing dates from before mod content could be loaded.
+- UE 5.5.4 `MaterialEditingLibrary` pin names and properties: `CloudSampleAttribute` outputs connect by `Altitude`,
+  `AltitudeInLayer`, `NormAltitudeInLayer`, `ShadowSampleDistance`; a `VectorParameter` alpha output connects by `A`;
+  `VolumetricAdvancedOutput` input is `ConservativeDensity`; `Power` exponent input is `Exp`. `CustomInput.input_name` reads
+  back as `unreal.Name` (wrap in `str()` before dict lookups). Volumetric Advanced Output property names:
+  `multi_scattering_approximation_octave_count`, `per_sample_phase_evaluation`, `ground_contribution`, `gray_scale_material`,
+  `ray_march_volume_shadow`, `clamp_multi_scattering_contribution`.
+
+## Headless texture import (UE 5.5.4)
+- Legacy `unreal.TextureFactory` fails under `-run=pythonscript` (it detours through a non-existent build-machine `.jpeg` path).
+- Use `unreal.AssetImportTask` with no explicit factory (Interchange) to import a PNG synchronously.
+- Set `normalize_normals = False` on data textures (curl, flow, noise) if Interchange leaves it enabled.
 
 ## Material instances
 On an instance in the mod:
